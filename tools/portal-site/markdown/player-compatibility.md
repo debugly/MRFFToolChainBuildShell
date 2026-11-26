@@ -94,3 +94,14 @@ The MP4 previews below have the swatches baked into the picture for browsers tha
 **[BT.2020 PQ MP4](videos/previews/test_bt2020_pq_subtitles.mp4)**
 
 <video style="width:100%;max-width:640px;height:auto" width="640" height="360" controls muted playsinline preload="metadata" aria-label="BT.2020 PQ subtitle swatches" src="videos/previews/test_bt2020_pq_subtitles.mp4"></video>
+
+## 9. Audio and Video Track Boundaries (4K60)
+
+Each 20-second MP4 contains a moving 3840×2160 H.264 pattern at 60 fps and a 48 kHz AAC tone. Play through 10 seconds or seek across it. The ranges below are presentation times in seconds, with the end excluded.
+
+| Test sample | Video | Audio | Expected at 10 seconds |
+| :--- | :--- | :--- | :--- |
+| [Audio starts 10 s late](videos/av-timing/audio-start-late.mp4) | 0–20 | 10–20 | The tone begins while the picture keeps moving. |
+| [Audio starts 10 s early](videos/av-timing/audio-start-early.mp4) | 10–20 | 0–20 | The first picture appears while the tone continues. |
+| [Audio ends 10 s early](videos/av-timing/audio-end-early.mp4) | 0–20 | 0–10 | The tone stops and the picture continues for 600 frames. |
+| [Audio ends 10 s late](videos/av-timing/audio-end-late.mp4) | 0–10 | 0–20 | Video frames end and the tone continues for 10 seconds. |

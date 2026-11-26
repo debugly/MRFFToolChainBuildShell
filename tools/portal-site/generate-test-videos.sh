@@ -505,6 +505,8 @@ done
 # ---------------------------------------------------------------------
 python3 "$(dirname "$0")/generate-hdr-subtitle-videos.py" "$FFMPEG_BIN" "$DURATION" "$OUTPUT_DIR"
 
+bash "$(dirname "$0")/generate-av-timing.sh" "$FFMPEG_BIN" "$OUTPUT_DIR/av-timing"
+
 echo "=========================================================="
 echo -e "\033[32m🎉 Success! All test videos generated successfully in $OUTPUT_DIR.\033[0m"
 echo "=========================================================="
