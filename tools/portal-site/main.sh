@@ -56,6 +56,7 @@ cp -f "$SCRIPT_DIR/index.html" "$OUTPUT_DIR/index.html"
 
 echo "=== 5. 动态生成测试验证与虚拟源视频资产 ==="
 "$SCRIPT_DIR/generate-test-videos.sh" 15 "$OUTPUT_DIR/videos" || echo "⚠️ 视频生成遇到警告或跳过"
+bash "$SCRIPT_DIR/generate-codec-samples.sh" "$OUTPUT_DIR/videos"
 
 # 通用模板渲染函数：将 Markdown 内容填充到 HTML 模板中
 render_page() {

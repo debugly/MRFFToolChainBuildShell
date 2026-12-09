@@ -105,3 +105,14 @@ Each 20-second MP4 contains a moving 3840×2160 H.264 pattern at 60 fps and a 48
 | [Audio starts 10 s early](videos/av-timing/audio-start-early.mp4) | 10–20 | 0–20 | The first picture appears while the tone continues. |
 | [Audio ends 10 s early](videos/av-timing/audio-end-early.mp4) | 0–20 | 0–10 | The tone stops and the picture continues for 600 frames. |
 | [Audio ends 10 s late](videos/av-timing/audio-end-late.mp4) | 0–10 | 0–20 | Video frames end and the tone continues for 10 seconds. |
+
+## 10. H.266 / VVC and AV2 Decoding
+
+Both samples contain the same moving test pattern at 320 × 192, 24 fps, for 2 seconds. They contain only video. Download a file or copy its URL into the player you want to test.
+
+| Test sample | Stream and container | Reference playback check |
+| :--- | :--- | :--- |
+| <a href="videos/test_h266.mp4" download>H.266 / VVC (MP4)</a> | VVenC, `vvc1` in MP4 | `ffplay test_h266.mp4` with a build that enables the `vvc` decoder |
+| <a href="videos/test_av2.ivf" download>AV2 (IVF)</a> | AOMedia AVM v1.0.0, `AV02` in IVF | `avmdec --noblit --summary test_av2.ivf` using [AVM v1.0.0](https://github.com/AOMediaCodec/avm/releases/tag/v1.0.0) |
+
+The FFmpeg 8 builds shipped with FSPlayer 1.1.5 have the VVC software decoder disabled and have no AV2 decoder.

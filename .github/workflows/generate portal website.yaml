@@ -41,6 +41,17 @@ jobs:
       - name: Install Homebrew ffmpeg (alpha video encoders)
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg
 
+      - name: Install H.266 encoder and build AV2 reference tools
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install vvenc
+          git clone --depth 1 --branch v1.0.0 https://github.com/AOMediaCodec/avm.git "$RUNNER_TEMP/avm"
+          # These optional encoder heuristics pull in TensorFlow Lite.
+          cmake -S "$RUNNER_TEMP/avm" -B "$RUNNER_TEMP/avm-build" \
+            -DCMAKE_BUILD_TYPE=Release -DENABLE_TESTS=OFF -DENABLE_DOCS=OFF \
+            -DCONFIG_ML_PART_SPLIT=0 -DCONFIG_DIP_EXT_PRUNING=0
+          cmake --build "$RUNNER_TEMP/avm-build" --parallel 4 --target avmenc avmdec
+          echo "$RUNNER_TEMP/avm-build" >> "$GITHUB_PATH"
+
       # The frame counter must show digits. Neither the toolchain ffmpeg8-bin nor
       # Homebrew's ffmpeg enables libfreetype, so the drawtext filter is missing and
       # generate-test-videos.sh falls back to rendering frames with Pillow. Install
