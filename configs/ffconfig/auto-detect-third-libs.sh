@@ -157,6 +157,51 @@ if [[ $result ]]; then
     echo "----------------------"
 fi
 
+can_link_dav2d() (
+    local pkg_flags probe_dir
+    local -a cc target_flags dav2d_flags
+
+    pkg_flags=$(pkg-config --static --cflags --libs dav2d 2>/dev/null) || return 1
+    read -r -a cc <<< "${MR_TRIPLE_CC:-$MR_CC}"
+    read -r -a target_flags <<< "$MR_DEFAULT_CFLAGS"
+    read -r -a dav2d_flags <<< "$pkg_flags"
+    if [[ "$MR_PLAT" == ohos ]]; then
+        target_flags+=(-fuse-ld=lld)
+    fi
+
+    probe_dir=$(mktemp -d "${TMPDIR:-/tmp}/ffmpeg-dav2d.XXXXXX") || return 1
+    trap 'rm -rf "$probe_dir"' EXIT
+    "${cc[@]}" "${target_flags[@]}" -x c - -x none "${dav2d_flags[@]}" \
+        -o "$probe_dir/check" >/dev/null 2>&1 <<'EOF'
+#include <dav2d/dav2d.h>
+#if DAV2D_API_VERSION_MAJOR != 1
+#error Unsupported dav2d API
+#endif
+int main(void) {
+    return dav2d_get_decode_error_data_props(0, 0);
+}
+EOF
+)
+
+enable_dav2d=
+if [[ $(has_feature "--enable-libdav2d") == 1 ]]; then
+    if can_link_dav2d; then
+        enable_dav2d=1
+        echo "[✅] --enable-libdav2d : $(pkg-config --modversion dav2d)"
+        THIRD_CFG_FLAGS="$THIRD_CFG_FLAGS --enable-libdav2d --enable-decoder=libdav2d"
+    else
+        enable_dav2d=0
+        echo "[❌] --disable-libdav2d: no compatible target dav2d library found"
+        THIRD_CFG_FLAGS="$THIRD_CFG_FLAGS --disable-libdav2d --disable-decoder=libdav2d"
+    fi
+    echo "----------------------"
+fi
+
+dav2d_config_matches() {
+    [[ -z "$enable_dav2d" ]] ||
+        grep -qx "#define CONFIG_LIBDAV2D_DECODER $enable_dav2d" config_components.h
+}
+
 #从FFmpeg7.1.1开始支持硬解av1，苹果需要M3芯片
 result=$(gt_or_equal "$GIT_REPO_VERSION" "7.1.1")
 if [[ $result ]]; then

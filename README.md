@@ -121,6 +121,7 @@ Current version and repository URLs of each library:
 | ass        | 0.17.5                         | [https://github.com/libass/libass.git](https://github.com/libass/libass.git)                                         | export GIT\_ASS\_UPSTREAM=git@xx:yy/libass.git            |
 | bluray     | 1.5.0                          | [https://code.videolan.org/videolan/libbluray.git](https://code.videolan.org/videolan/libbluray.git)                 | export GIT\_BLURAY\_UPSTREAM=git@xx:yy/libbluray.git      |
 | dav1d      | 1.5.4                          | [https://code.videolan.org/videolan/dav1d.git](https://code.videolan.org/videolan/dav1d.git)                         | export GIT\_DAV1D\_UPSTREAM=git@xx:yy/dav1d.git           |
+| dav2d      | 0.0.1-cf399e24                 | [VideoLAN dav2d](https://code.videolan.org/videolan/dav2d)                                                            | export GIT\_DAV2D\_UPSTREAM=git@xx:yy/dav2d.git           |
 | dvdread    | 7.1.1                          | [https://code.videolan.org/videolan/libdvdread.git](https://code.videolan.org/videolan/libdvdread.git)               | export GIT\_DVDREAD\_UPSTREAM=git@xx:yy/libdvdread.git    |
 | dvdnav     | master-9831fe01                | [https://code.videolan.org/videolan/libdvdnav.git](https://code.videolan.org/videolan/libdvdnav.git)                 | export GIT\_DVDNAV\_UPSTREAM=git@xx:yy/libdvdnav.git      |
 | udfread    | 1.2.0                          | [https://code.videolan.org/videolan/libudfread.git](https://code.videolan.org/videolan/libudfread.git)               | export GIT\_UDFREAD\_UPSTREAM=git@xx:yy/libudfread.git    |
@@ -148,6 +149,9 @@ Current version and repository URLs of each library:
 
 
 ## Dependencies
+
+`dav2d` builds as a standalone AV2 decoding library for iOS, tvOS, macOS, Android, and HarmonyOS.
+FFmpeg 8 builds enable AV2 decoding automatically when a compatible `dav2d` is available for the target. The decoder can read AV2 in IVF files.
 
 - Fontconfig: xml2、freetype
 - Bluray: xml2、udfread

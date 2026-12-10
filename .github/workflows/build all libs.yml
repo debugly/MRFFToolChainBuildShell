@@ -54,6 +54,7 @@ on:
           - udfread
           - bluray
           - dav1d
+          - dav2d
           - uavs3d
           - x264
           - x265
@@ -207,6 +208,7 @@ jobs:
           "udfread"
           "bluray"
           "dav1d"
+          "dav2d"
           "uavs3d"
           "x264"
           "x265"

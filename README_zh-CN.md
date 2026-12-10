@@ -121,6 +121,7 @@ MRFFToolChain 是一套成熟的编译工具，编译了 4-8 代 FFmpeg 以及 a
 | ass        | 0.17.5                         | [https://github.com/libass/libass.git](https://github.com/libass/libass.git)                                         | export GIT\_ASS\_UPSTREAM=git@xx:yy/libass.git            |
 | bluray     | 1.5.0                          | [https://code.videolan.org/videolan/libbluray.git](https://code.videolan.org/videolan/libbluray.git)                 | export GIT\_BLURAY\_UPSTREAM=git@xx:yy/libbluray.git      |
 | dav1d      | 1.5.4                          | [https://code.videolan.org/videolan/dav1d.git](https://code.videolan.org/videolan/dav1d.git)                         | export GIT\_DAV1D\_UPSTREAM=git@xx:yy/dav1d.git           |
+| dav2d      | 0.0.1-cf399e24                 | [VideoLAN dav2d](https://code.videolan.org/videolan/dav2d)                                                            | export GIT\_DAV2D\_UPSTREAM=git@xx:yy/dav2d.git           |
 | dvdread    | 7.1.1                          | [https://code.videolan.org/videolan/libdvdread.git](https://code.videolan.org/videolan/libdvdread.git)               | export GIT\_DVDREAD\_UPSTREAM=git@xx:yy/libdvdread.git    |
 | dvdnav     | master-9831fe01                | [https://code.videolan.org/videolan/libdvdnav.git](https://code.videolan.org/videolan/libdvdnav.git)                 | export GIT\_DVDNAV\_UPSTREAM=git@xx:yy/libdvdnav.git      |
 | udfread    | 1.2.0                          | [https://code.videolan.org/videolan/libudfread.git](https://code.videolan.org/videolan/libudfread.git)               | export GIT\_UDFREAD\_UPSTREAM=git@xx:yy/libudfread.git    |
@@ -148,6 +149,9 @@ MRFFToolChain 是一套成熟的编译工具，编译了 4-8 代 FFmpeg 以及 a
 
 
 ## 依赖关系
+
+`dav2d` 可为 iOS、tvOS、macOS、Android 和鸿蒙编译独立的 AV2 解码库。
+编译 FFmpeg 8 时，如果目标平台有兼容的 `dav2d`，就会自动启用 AV2 解码，可读取 IVF 格式的 AV2 视频。
 
 编译了适用于苹果、安卓、鸿蒙三大平台的 FFmpeg4、FFmpeg5、FFmpeg6、FFmpeg7、FFmpeg8。
 

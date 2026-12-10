@@ -48,6 +48,7 @@ on:
           - ass
           - bluray
           - dav1d
+          - dav2d
           - dvdread
           - dvdnav
           - udfread
