@@ -25,11 +25,7 @@ export REPO_DIR=x265
 export GIT_REPO_VERSION=4.2
 
 # you can export GIT_X265_UPSTREAM=git@xx:yy/x265.git use your mirror
-if [[ "$GIT_X265_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_X265_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://bitbucket.org/multicoreware/x265_git.git
-fi
+export GIT_UPSTREAM="${GIT_X265_UPSTREAM:-https://bitbucket.org/multicoreware/x265_git.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=x265-4.2-260824211856

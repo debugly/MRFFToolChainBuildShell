@@ -31,11 +31,7 @@ export REPO_DIR=ass
 export GIT_REPO_VERSION=0.17.5
 
 # you can export GIT_ASS_UPSTREAM=git@xx:yy/ASS.git use your mirror
-if [[ "$GIT_ASS_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_ASS_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/libass/libass.git
-fi
+export GIT_UPSTREAM="${GIT_ASS_UPSTREAM:-https://github.com/libass/libass.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=ass-0.17.5-260827105429

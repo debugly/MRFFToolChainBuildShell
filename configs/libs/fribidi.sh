@@ -31,11 +31,7 @@ export REPO_DIR=fribidi
 export GIT_REPO_VERSION=1.0.16
 
 # you can export GIT_FRIBIDI_UPSTREAM=git@xx:yy/FRIBIDI.git use your mirror
-if [[ "$GIT_FRIBIDI_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_FRIBIDI_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/fribidi/fribidi.git
-fi
+export GIT_UPSTREAM="${GIT_FRIBIDI_UPSTREAM:-https://github.com/fribidi/fribidi.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=fribidi-1.0.16-260824184014

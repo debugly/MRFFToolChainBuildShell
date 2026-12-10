@@ -31,11 +31,7 @@ export REPO_DIR=unibreak
 export GIT_REPO_VERSION=7.0
 
 # you can export GIT_UNIBREAK_UPSTREAM=git@xx:yy/UNIBREAK.git use your mirror
-if [[ "$GIT_UNIBREAK_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_UNIBREAK_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/adah1972/libunibreak.git
-fi
+export GIT_UPSTREAM="${GIT_UNIBREAK_UPSTREAM:-https://github.com/adah1972/libunibreak.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=unibreak-7.0-260824183653

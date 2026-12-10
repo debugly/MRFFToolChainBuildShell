@@ -31,11 +31,7 @@ export GIT_COMMIT=7.1.1
 export GIT_REPO_VERSION=7.1.1
 
 # you can export GIT_DVDREAD_UPSTREAM=git@xx:yy/opusfile.git use your mirror
-if [[ "$GIT_DVDREAD_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_DVDREAD_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://code.videolan.org/videolan/libdvdread.git
-fi
+export GIT_UPSTREAM="${GIT_DVDREAD_UPSTREAM:-https://code.videolan.org/videolan/libdvdread.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=dvdread-6.1.3-260228142110

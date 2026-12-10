@@ -33,11 +33,7 @@ export GIT_REPO_VERSION=2.4.1
 export PATCH_DIR=../../patches/soundtouch
 
 # you can export GIT_SOUNDTOUCH_UPSTREAM=git@xx:yy/soundtouch.git use your mirror
-if [[ "$GIT_SOUNDTOUCH_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_SOUNDTOUCH_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://codeberg.org/soundtouch/soundtouch.git
-fi
+export GIT_UPSTREAM="${GIT_SOUNDTOUCH_UPSTREAM:-https://codeberg.org/soundtouch/soundtouch.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=soundtouch-2.4.1-260824190319

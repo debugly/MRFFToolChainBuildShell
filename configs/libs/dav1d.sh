@@ -26,11 +26,7 @@ export REPO_DIR=dav1d
 export GIT_REPO_VERSION=1.5.4
 
 # you can export GIT_DAV1D_UPSTREAM=git@xx:yy/dav1d.git use your mirror
-if [[ "$GIT_DAV1D_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_DAV1D_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://code.videolan.org/videolan/dav1d.git
-fi
+export GIT_UPSTREAM="${GIT_DAV1D_UPSTREAM:-https://code.videolan.org/videolan/dav1d.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=dav1d-1.5.4-260824210640

@@ -29,11 +29,7 @@ export GIT_REPO_VERSION=2.14.3
 export GIT_WITH_SUBMODULE=1
 
 # you can export GIT_FREETYPE_UPSTREAM=git@xx:yy/FREETYPE.git use your mirror
-if [[ "$GIT_FREETYPE_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_FREETYPE_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://gitlab.freedesktop.org/freetype/freetype.git
-fi
+export GIT_UPSTREAM="${GIT_FREETYPE_UPSTREAM:-https://gitlab.freedesktop.org/freetype/freetype.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=freetype-2.14.3-260824184117

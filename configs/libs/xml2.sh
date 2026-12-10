@@ -31,11 +31,7 @@ export REPO_DIR=xml2
 export GIT_REPO_VERSION=2.15.3
 
 # you can export GIT_XML2_UPSTREAM=git@xx:yy/xml2.git use your mirror
-if [[ "$GIT_XML2_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_XML2_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/GNOME/libxml2.git
-fi
+export GIT_UPSTREAM="${GIT_XML2_UPSTREAM:-https://github.com/GNOME/libxml2.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=xml2-2.15.3-260827104329

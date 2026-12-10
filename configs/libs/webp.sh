@@ -27,11 +27,7 @@ export REPO_DIR=webp
 export GIT_REPO_VERSION=v1.6.0
 
 # you can export GIT_WEBP_UPSTREAM=git@xx:yy/webp.git use your mirror
-if [[ "$GIT_WEBP_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_WEBP_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/debugly/libwebp.git
-fi
+export GIT_UPSTREAM="${GIT_WEBP_UPSTREAM:-https://github.com/debugly/libwebp.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=webp-v1.6.0-260826104953

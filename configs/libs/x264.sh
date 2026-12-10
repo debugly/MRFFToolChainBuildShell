@@ -24,11 +24,7 @@ export REPO_DIR=x264
 export GIT_REPO_VERSION=master
 
 # you can export GIT_X264_UPSTREAM=git@xx:yy/x264.git use your mirror
-if [[ "$GIT_X264_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_X264_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://code.videolan.org/videolan/x264.git
-fi
+export GIT_UPSTREAM="${GIT_X264_UPSTREAM:-https://code.videolan.org/videolan/x264.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=x264-master-260824211608

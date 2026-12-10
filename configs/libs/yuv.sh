@@ -38,11 +38,7 @@ export GIT_REPO_VERSION=main-f94b8cf7
 export PATCH_DIR=../../patches/yuv
 
 # you can export GIT_YUV_UPSTREAM=git@xx:yy/yuv.git use your mirror
-if [[ "$GIT_YUV_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_YUV_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/debugly/libyuv.git
-fi
+export GIT_UPSTREAM="${GIT_YUV_UPSTREAM:-https://github.com/debugly/libyuv.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=yuv-main-f94b8cf7-260824190103

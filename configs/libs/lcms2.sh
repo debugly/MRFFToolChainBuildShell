@@ -24,9 +24,5 @@ export REPO_DIR=lcms2
 export GIT_REPO_VERSION=lcms2.19
 
 # you can export GIT_LCMS2_UPSTREAM=git@xx:yy/lcms2.git use your mirror
-if [[ "$GIT_LCMS2_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_LCMS2_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/mm2/Little-CMS.git
-fi
+export GIT_UPSTREAM="${GIT_LCMS2_UPSTREAM:-https://github.com/mm2/Little-CMS.git}"
 export PRE_COMPILE_TAG_MACOS=lcms2-lcms2.19-260824210834

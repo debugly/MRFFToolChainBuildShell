@@ -32,11 +32,7 @@ export REPO_DIR=opus
 export GIT_REPO_VERSION=1.6.1
 
 # you can export GIT_OPUS_UPSTREAM=git@xx:yy/opusfile.git use your mirror
-if [[ "$GIT_OPUS_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_OPUS_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://gitlab.xiph.org/xiph/opus.git
-fi
+export GIT_UPSTREAM="${GIT_OPUS_UPSTREAM:-https://gitlab.xiph.org/xiph/opus.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=opus-1.6.1-260824190450

@@ -33,11 +33,7 @@ export GIT_REPO_VERSION=6.2
 export PATCH_DIR=../../patches/smb2-6.2
 
 # you can export GIT_SMB2_UPSTREAM=git@xx:yy/libsmb2.git use your mirror
-if [[ "$GIT_SMB2_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_SMB2_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/sahlberg/libsmb2.git
-fi
+export GIT_UPSTREAM="${GIT_SMB2_UPSTREAM:-https://github.com/sahlberg/libsmb2.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=smb2-6.2-260228143900

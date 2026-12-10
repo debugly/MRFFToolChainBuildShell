@@ -31,11 +31,7 @@ export REPO_DIR=harfbuzz
 export GIT_REPO_VERSION=14.3.1
 
 # you can export GIT_HARFBUZZ_UPSTREAM=git@xx:yy/HARFBUZZ.git use your mirror
-if [[ "$GIT_HARFBUZZ_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_HARFBUZZ_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/harfbuzz/harfbuzz.git
-fi
+export GIT_UPSTREAM="${GIT_HARFBUZZ_UPSTREAM:-https://github.com/harfbuzz/harfbuzz.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=harfbuzz-14.3.1-260824184504

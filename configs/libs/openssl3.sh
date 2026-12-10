@@ -23,11 +23,7 @@ export REPO_DIR=openssl
 export GIT_REPO_VERSION=3.5.9
 
 # you can export GIT_OPUS_UPSTREAM=git@xx:yy/openssl.git use your mirror
-if [[ "$GIT_OPENSSL_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_OPENSSL_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/openssl/openssl.git
-fi
+export GIT_UPSTREAM="${GIT_OPENSSL_UPSTREAM:-https://github.com/openssl/openssl.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=openssl3-3.5.9-261111172946

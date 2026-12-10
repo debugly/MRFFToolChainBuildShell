@@ -26,9 +26,5 @@ export REPO_DIR=placebo
 export GIT_REPO_VERSION=v7.360.1
 
 # you can export GIT_LIBPLACEB0_UPSTREAM=git@xx:yy/libplacebo.git use your mirror
-if [[ "$GIT_LIBPLACEB0_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_LIBPLACEB0_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/haasn/libplacebo.git
-fi
+export GIT_UPSTREAM="${GIT_LIBPLACEBO_UPSTREAM:-https://github.com/haasn/libplacebo.git}"
 export PRE_COMPILE_TAG_MACOS=placebo-v7.360.1-260824213151

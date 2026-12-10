@@ -24,10 +24,6 @@ export GIT_WITH_SUBMODULE=0
 export REPO_DIR=dovi
 export GIT_REPO_VERSION=3.4.0
 
-if [[ "$GIT_DOVI_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_DOVI_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/quietvoid/dovi_tool.git
-fi
+export GIT_UPSTREAM="${GIT_DOVI_UPSTREAM:-https://github.com/quietvoid/dovi_tool.git}"
 
 export PRE_COMPILE_TAG_MACOS=dovi-3.4.0-260824213022

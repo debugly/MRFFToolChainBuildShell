@@ -26,11 +26,7 @@ export REPO_DIR=fontconfig
 export GIT_REPO_VERSION=2.18.3
 
 # you can export GIT_FONTCONFIG_UPSTREAM=git@xx:yy/fontconfig.git use your mirror
-if [[ "$GIT_FONTCONFIG_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_FONTCONFIG_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://gitlab.freedesktop.org/fontconfig/fontconfig.git
-fi
+export GIT_UPSTREAM="${GIT_FONTCONFIG_UPSTREAM:-https://gitlab.freedesktop.org/fontconfig/fontconfig.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_IOS=fontconfig-2.16.0-250226074147

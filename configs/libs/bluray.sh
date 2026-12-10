@@ -34,11 +34,7 @@ export GIT_REPO_VERSION=1.5.0
 export PATCH_DIR=../../patches/bluray-1.5.0
 
 # you can export GIT_BLURAY_UPSTREAM=git@xx:yy/libbluray.git use your mirror
-if [[ "$GIT_BLURAY_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_BLURAY_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://code.videolan.org/videolan/libbluray.git
-fi
+export GIT_UPSTREAM="${GIT_BLURAY_UPSTREAM:-https://code.videolan.org/videolan/libbluray.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=bluray-1.5.0-261117170050

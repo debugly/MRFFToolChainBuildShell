@@ -31,11 +31,7 @@ export GIT_REPO_VERSION=1.2.1
 export PATCH_DIR=../../patches/uavs3d
 
 # you can export GIT_UAVS3D_UPSTREAM=git@xx:yy/UAVS3D.git use your mirror
-if [[ "$GIT_UAVS3D_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_UAVS3D_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/uavs3/uavs3d.git
-fi
+export GIT_UPSTREAM="${GIT_UAVS3D_UPSTREAM:-https://github.com/uavs3/uavs3d.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_ANDROID=uavs3d-1.2.1-260824211246

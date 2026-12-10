@@ -27,9 +27,5 @@ export GIT_REPO_VERSION=v2026.3
 export MR_DEPLOYMENT_TARGET_VER_MACOS=11.0
 
 # you can export GIT_SHADERC_UPSTREAM=git@xx:yy/shaderc.git use your mirror
-if [[ "$GIT_SHADERC_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_SHADERC_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/google/shaderc.git
-fi
+export GIT_UPSTREAM="${GIT_SHADERC_UPSTREAM:-https://github.com/google/shaderc.git}"
 export PRE_COMPILE_TAG_MACOS=shaderc-v2026.3-260824210917

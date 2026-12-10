@@ -28,11 +28,7 @@ export GIT_COMMIT=n8.1.2
 export GIT_REPO_VERSION=8.1.2
 
 # you can export GIT_FFMPEG_UPSTREAM=git@xx:yy/FFmpeg.git use your mirror
-if [[ "$GIT_FFMPEG_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_FFMPEG_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/FFmpeg/FFmpeg.git
-fi
+export GIT_UPSTREAM="${GIT_FFMPEG_UPSTREAM:-https://github.com/FFmpeg/FFmpeg.git}"
 
 
 # pre compiled

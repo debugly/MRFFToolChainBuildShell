@@ -31,11 +31,7 @@ export GIT_COMMIT=9831fe01
 export GIT_REPO_VERSION=9831fe01
 
 # you can export GIT_DVDNAV_UPSTREAM=git@xx:yy/opusfile.git use your mirror
-if [[ "$GIT_DVDNAV_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_DVDNAV_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://code.videolan.org/videolan/libdvdnav.git
-fi
+export GIT_UPSTREAM="${GIT_DVDNAV_UPSTREAM:-https://code.videolan.org/videolan/libdvdnav.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=dvdnav-9831fe01-260228142335

@@ -24,11 +24,7 @@ export REPO_DIR=MoltenVK
 export GIT_REPO_VERSION=v1.4.2
 
 # you can export GIT_MOLTENVK_UPSTREAM=git@xx:yy/MoltenVK.git use your mirror
-if [[ "$GIT_MOLTENVK_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_MOLTENVK_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/KhronosGroup/MoltenVK.git
-fi
+export GIT_UPSTREAM="${GIT_MOLTENVK_UPSTREAM:-https://github.com/KhronosGroup/MoltenVK.git}"
 
 # pre compiled
 export PRE_COMPILE_TAG_TVOS=

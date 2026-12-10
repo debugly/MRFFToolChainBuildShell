@@ -25,11 +25,7 @@ export GIT_LOCAL_REPO=extra/ijkffmpeg
 export REPO_DIR=ijkffmpeg
 
 # you can export GIT_IJKFFMPEG_UPSTREAM=git@xx:yy/FFmpeg.git use your mirror
-if [[ "$GIT_IJKFFMPEG_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_IJKFFMPEG_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/bilibili/FFmpeg.git
-fi
+export GIT_UPSTREAM="${GIT_IJKFFMPEG_UPSTREAM:-https://github.com/bilibili/FFmpeg.git}"
 
 if [[ "$GIT_IJKFFMPEG_COMMIT" != "" ]] ;then
     export GIT_COMMIT="$GIT_IJKFFMPEG_COMMIT"

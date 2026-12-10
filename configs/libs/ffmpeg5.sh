@@ -26,11 +26,7 @@ export REPO_DIR=ffmpeg5
 export PATCH_DIR=../../patches/ffmpeg-n5.1
 
 # you can export GIT_FFMPEG_UPSTREAM=git@xx:yy/FFmpeg.git use your mirror
-if [[ "$GIT_FFMPEG_UPSTREAM" != "" ]] ;then
-    export GIT_UPSTREAM="$GIT_FFMPEG_UPSTREAM"
-else
-    export GIT_UPSTREAM=https://github.com/FFmpeg/FFmpeg.git
-fi
+export GIT_UPSTREAM="${GIT_FFMPEG_UPSTREAM:-https://github.com/FFmpeg/FFmpeg.git}"
 
 export GIT_COMMIT=n5.1.6
 export GIT_REPO_VERSION=5.1.6
