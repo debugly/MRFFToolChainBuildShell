@@ -110,3 +110,10 @@ mkdir -p $MR_BUILD_PREFIX/include/libavcodec/x86/
 cp -f $MR_BUILD_SOURCE/libavcodec/x86/mathops.h $MR_BUILD_PREFIX/include/libavcodec/x86/
 mkdir -p $MR_BUILD_PREFIX/include/libavutil/x86/
 cp -f $MR_BUILD_SOURCE/libavutil/x86/asm.h $MR_BUILD_PREFIX/include/libavutil/x86/
+
+# FSPlayer's ijkhls.c uses private headers that vary by FFmpeg version.
+for header in http.h hls_sample_encryption.h; do
+    if [[ -f "$MR_BUILD_SOURCE/libavformat/$header" ]]; then
+        cp -f "$MR_BUILD_SOURCE/libavformat/$header" "$MR_BUILD_PREFIX/include/libavformat/"
+    fi
+done
