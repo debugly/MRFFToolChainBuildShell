@@ -236,18 +236,10 @@ function make_xcfmwk_bundle()
 
 function replace_tag()
 {
-    local file=$1
-    if [ -L "$file" ]; then
-        file=$(realpath "$file")
-    fi
-    local key=$2
-
-    # check PRE_COMPILE_TAG_IOS
-    if grep -q "$key" "$file"; then
-        # replace PRE_COMPILE_TAG_IOS=new_tag
+    local file=$1 key=$2
+    if grep -q "^export $key=" "$file"; then
         sed -i "" "s/^export $key=.*/export $key=$TAG/" "$file"
     else
-        # PRE_COMPILE_TAG_IOS not found, append PRE_COMPILE_TAG_IOS
         [ -n "$(tail -c1 "$file")" ] && echo "" >> "$file"
         echo "export $key=$TAG" >> "$file"
     fi
@@ -256,43 +248,50 @@ function replace_tag()
 function upgrade()
 {
     local file="configs/libs/${CONFIG_NAME}.sh"
-    if [ -L "$file" ]; then
-        file=$(realpath "$file")
-    fi
+    local branch base attempt platform
+    local -a platforms ignored
     case $PLAT in
-        ios)
-            replace_tag $file PRE_COMPILE_TAG_IOS
-        ;;
-        macos)
-            replace_tag $file PRE_COMPILE_TAG_MACOS
-        ;;
-        tvos)
-            replace_tag $file PRE_COMPILE_TAG_TVOS
-        ;;
-        apple)
-            replace_tag $file PRE_COMPILE_TAG_IOS
-            replace_tag $file PRE_COMPILE_TAG_MACOS
-            replace_tag $file PRE_COMPILE_TAG_TVOS
-        ;;
-        android)
-            replace_tag $file PRE_COMPILE_TAG_ANDROID
-        ;;
-        ohos)
-            replace_tag $file PRE_COMPILE_TAG_OHOS
-        ;;
-        all)
-            replace_tag $file PRE_COMPILE_TAG_IOS
-            replace_tag $file PRE_COMPILE_TAG_MACOS
-            replace_tag $file PRE_COMPILE_TAG_TVOS
-            replace_tag $file PRE_COMPILE_TAG_ANDROID
-            replace_tag $file PRE_COMPILE_TAG_OHOS
-        ;;
+        apple) platforms=(IOS MACOS TVOS) ;;
+        all) platforms=(IOS MACOS TVOS ANDROID OHOS) ;;
+        ios|macos|tvos|android|ohos) platforms=("${(U)PLAT}") ;;
+        *) echo "Unknown platform: $PLAT" >&2; return 1 ;;
     esac
 
-    git add $file
-    git commit -m "upgrade $CONFIG_NAME to $TAG for $PLAT by cd"
-    git pull --rebase
-    git push origin
+    # Only unrelated platform tags may change in this config during the build.
+    for platform in IOS MACOS TVOS ANDROID OHOS; do
+        if (( ! ${platforms[(Ie)$platform]} )); then
+            ignored+=("-I^export PRE_COMPILE_TAG_${platform}=")
+        fi
+    done
+
+    branch=$(git symbolic-ref --short HEAD)
+    git diff --quiet HEAD -- "$file" || return 1
+    for attempt in {1..5}; do
+        base=$(git rev-parse HEAD)
+        git fetch --no-tags origin "refs/heads/$branch"
+        if ! git diff --quiet "${ignored[@]}" "$base" FETCH_HEAD -- "$file"; then
+            echo "$file changed during build for $PLAT. Rebuild from the latest commit." >&2
+            return 1
+        fi
+        git merge --ff-only FETCH_HEAD
+        base=$(git rev-parse HEAD)
+        for platform in "${platforms[@]}"; do
+            replace_tag "$file" "PRE_COMPILE_TAG_$platform"
+        done
+        git commit --only -m "upgrade $CONFIG_NAME to $TAG for $PLAT by cd" -- "$file"
+        if git push origin "HEAD:refs/heads/$branch"; then
+            return 0
+        fi
+
+        # Discard only our generated commit. Reapply the keys on the new tip
+        # instead of rebasing a patch across adjacent platform lines.
+        git reset --keep "$base"
+        if (( attempt < 5 )); then
+            echo "Push failed, refreshing $branch before retrying ($attempt/5)" >&2
+            sleep "$attempt"
+        fi
+    done
+    return 1
 }
 
 function publish()
