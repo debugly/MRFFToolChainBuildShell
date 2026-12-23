@@ -135,3 +135,12 @@ ffmpeg -y -i clip.mp4 -c copy -f hls -hls_time 6 -hls_playlist_type vod \
   -hls_segment_type fmp4 -hls_flags independent_segments \
   -hls_segment_filename index%d.m4s -hls_fmp4_init_filename init.mp4 playlist.m3u8
 ```
+
+## 12. HLS Mixed-Codec Mid-Stream `#EXT-X-MAP` Switch
+
+Two 60-second fMP4 HLS VOD playlists (1280×720, 30 fps, 3 s GOP / `-g 90`, 6 s segments) that switch `#EXT-X-MAP` across `#EXT-X-DISCONTINUITY` at 30 s. The first 30 s show SMPTE color bars with a 440 Hz tone (`init-a.mp4`: H.264 + Opus); the second 30 s show dynamic gradients with a 660 Hz tone (`init-b.mp4`: HEVC + Opus, or `init-c.mp4`: HEVC + AAC). For [FSPlayer issue #118](https://github.com/debugly/fsplayer/issues/118), play past 30 s (or seek across 30 s) and check whether both picture and audio continue smoothly after the codec transition.
+
+| Test sample | 0–30 s (`init-a.mp4`) | 30–60 s | What It Tests |
+| :--- | :--- | :--- | :--- |
+| [H.264 → HEVC, audio stays Opus (`h264-hevc-opus.m3u8`)](videos/hls-mixed-codec/h264-hevc-opus.m3u8) | H.264 + Opus (2 ch) | HEVC + Opus (2 ch) (`init-b.mp4`) | Video-only codec switch across `#EXT-X-MAP` |
+| [H.264+Opus → HEVC+AAC (`h264-hevc-audiochange.m3u8`)](videos/hls-mixed-codec/h264-hevc-audiochange.m3u8) | H.264 + Opus (2 ch) | HEVC + AAC (2 ch) (`init-c.mp4`) | Simultaneous video and audio codec switch across `#EXT-X-MAP` |

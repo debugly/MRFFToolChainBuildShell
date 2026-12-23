@@ -509,6 +509,8 @@ bash "$(dirname "$0")/generate-av-timing.sh" "$FFMPEG_BIN" "$OUTPUT_DIR/av-timin
 
 bash "$(dirname "$0")/generate-hls-seek.sh" "$FFMPEG_BIN" "$OUTPUT_DIR/hls-seek"
 
+bash "$(dirname "$0")/generate-hls-mixed-codec.sh" "$FFMPEG_BIN" "$OUTPUT_DIR/hls-mixed-codec"
+
 echo "=========================================================="
 echo -e "\033[32m🎉 Success! All test videos generated successfully in $OUTPUT_DIR.\033[0m"
 echo "=========================================================="
