@@ -116,3 +116,22 @@ Both samples contain the same moving test pattern at 320 × 192, 24 fps, for 2 s
 | <a href="videos/test_av2.ivf" download>AV2 (IVF)</a> | AOMedia AVM v1.0.0, `AV02` in IVF | `avmdec --noblit --summary test_av2.ivf` using [AVM v1.0.0](https://github.com/AOMediaCodec/avm/releases/tag/v1.0.0) |
 
 The FFmpeg 8 builds shipped with FSPlayer 1.1.5 have the VVC software decoder disabled and have no AV2 decoder.
+
+## 11. HLS fMP4 Seek Rounding (Non-Integer µs Start Time)
+
+A 30-second video-only fMP4 HLS stream (`testsrc2`, 640×360, 30 fps, 3 s GOP / `-g 90`, 6 s segments) with `time_base=1/15360` and `start_time=0.066667` (`1024/15360 × 1e6 = 66666.67 µs`). The top-left timecode lets you read the seek landing position directly. For [FSPlayer issue #117](https://github.com/debugly/fsplayer/issues/117), seek to `0` (or loop playback) and verify playback resumes from `00:00.06` rather than jumping one GOP late to `00:03.07`.
+
+| Test sample | Stream and container | What It Tests |
+| :--- | :--- | :--- |
+| [fMP4 HLS playlist (`playlist.m3u8`)](videos/hls-seek/playlist.m3u8) | H.264 (`yuv420p`, `-g 90`), fMP4 HLS (`init.mp4` + `index%d.m4s`) | Seek rounding consistency between `first_timestamp` and `ts_diff` |
+
+Generate the same fixture locally:
+
+```sh
+ffmpeg -y -f lavfi -i "testsrc2=size=640x360:rate=30:duration=30" \
+  -c:v libx264 -preset veryfast -g 90 -pix_fmt yuv420p -an clip.mp4
+
+ffmpeg -y -i clip.mp4 -c copy -f hls -hls_time 6 -hls_playlist_type vod \
+  -hls_segment_type fmp4 -hls_flags independent_segments \
+  -hls_segment_filename index%d.m4s -hls_fmp4_init_filename init.mp4 playlist.m3u8
+```
