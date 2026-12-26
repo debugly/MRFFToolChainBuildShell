@@ -56,7 +56,7 @@ index 4fdb2f1..479591e 100644
 +    char prev_location[4096];
      HTTPContext *s = h->priv_data;
  
-+    lower_proto = s->tcp_hook;
++    lower_proto = (s->tcp_hook && s->tcp_hook[0]) ? s->tcp_hook : "tcp";
 +
      av_url_split(proto, sizeof(proto), auth, sizeof(auth),
                   hostname, sizeof(hostname), &port,
@@ -195,7 +195,7 @@ index 4fdb2f1..479591e 100644
          path++;
  
 -    ff_url_join(lower_url, sizeof(lower_url), "tcp", NULL, hostname, port,
-+    ff_url_join(lower_url, sizeof(lower_url), s->tcp_hook, NULL, hostname, port,
++    ff_url_join(lower_url, sizeof(lower_url), (s->tcp_hook && s->tcp_hook[0]) ? s->tcp_hook : "tcp", NULL, hostname, port,
                  NULL);
  redo:
      ret = ffurl_open_whitelist(&s->hd, lower_url, AVIO_FLAG_READ_WRITE,
