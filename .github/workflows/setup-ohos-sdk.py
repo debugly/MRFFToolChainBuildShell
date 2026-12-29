@@ -31,7 +31,7 @@ def validate_sdk(native, manifest, host):
     description = subprocess.run(['file', '-b', '-L', str(clang)], check=True,
                                  capture_output=True, text=True).stdout
     print(description.strip(), flush=True)
-if host.startswith('darwin-'):
+    if host.startswith('darwin-'):
         arch = host.removeprefix('darwin-')
         if 'Mach-O' not in description or not re.search(r'\b' + re.escape(arch) + r'\b', description):
             raise ValueError(f'Expected Mach-O clang for {arch}, got: {description.strip()}')
