@@ -1,8 +1,12 @@
 # https://github.com/actions/runner-images
+#
+# platform=all 时并行拆分：apple(macOS) / android(ubuntu) / ohos(macOS)
+# 三个 job 同时编译，只产出 artifact；publish job 汇总后统一发 release
+# 并回写 PRE_COMPILE_TAG。单平台走原有单 job，行为不变。
+# OHOS 暂留 macOS：Linux 版 SDK 只有 4.5GB 整包，没有现成的
+# native-linux zip 托管（configs/ohos-sdk.json 只 pin 了 darwin 包）。
 
 on:
-  # push:
-  #   branches: [master]
   workflow_dispatch:
     inputs:
       os:
@@ -97,20 +101,20 @@ name: build a lib
 jobs:
   build:
     name: compile ${{ inputs.lib }} for ${{ inputs.platform }} then deploy
-    runs-on: ${{ inputs.os }}
+    if: inputs.platform != 'all'
+    runs-on: ${{ inputs.os || 'macos-26' }}
     env:
-      GH_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
     - name: Checkout code
       uses: actions/checkout@v5
     - name: Setup HarmonyOS native SDK
-      if: inputs.platform == 'ohos' || inputs.platform == 'all'
+      if: inputs.platform == 'ohos'
       shell: bash
       run: python3 .github/workflows/setup-ohos-sdk.py
     - uses: nttld/setup-ndk@v1
       id: setup-ndk
-      if: |
-        inputs.platform == 'all' || inputs.platform == 'android'
+      if: inputs.platform == 'android'
       with:
         ndk-version: r27c
         add-to-path: true
@@ -127,3 +131,135 @@ jobs:
       run: .github/workflows/onestep.sh ${{ inputs.lib }} ${{ inputs.platform }} ${{ inputs.draft }} ${{ inputs.verbose }}
       env:
         ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+
+  prep:
+    name: prep release date
+    if: inputs.platform == 'all'
+    runs-on: ubuntu-24.04
+    outputs:
+      release_date: ${{ steps.date.outputs.release_date }}
+    steps:
+    - id: date
+      run: echo "release_date=$(TZ=UTC-8 date +'%y%m%d%H%M%S')" >> "$GITHUB_OUTPUT"
+
+  build-apple:
+    name: compile ${{ inputs.lib }} for apple
+    if: inputs.platform == 'all'
+    needs: prep
+    runs-on: ${{ inputs.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MR_SKIP_PUBLISH: '1'
+      MR_RELEASE_DATE: ${{ needs.prep.outputs.release_date }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+    - name: Install cargo-c
+      if: inputs.lib == 'dovi'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-c
+    - name: Install dependencies
+      run: .github/workflows/install-dependencies.sh ${{ inputs.lib }} apple
+    - name: One Step (compile only)
+      run: .github/workflows/onestep.sh ${{ inputs.lib }} apple ${{ inputs.draft }} ${{ inputs.verbose }}
+    - name: Upload dist
+      uses: actions/upload-artifact@v4
+      with:
+        name: dist-apple
+        path: build/dist/*
+        retention-days: 1
+        if-no-files-found: error
+
+  build-android:
+    name: compile ${{ inputs.lib }} for android (linux)
+    if: inputs.platform == 'all'
+    needs: prep
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MR_SKIP_PUBLISH: '1'
+      MR_RELEASE_DATE: ${{ needs.prep.outputs.release_date }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+    - name: Install zsh and zip
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh zip
+    - uses: nttld/setup-ndk@v1
+      id: setup-ndk
+      with:
+        ndk-version: r27c
+        add-to-path: true
+        link-to-sdk: true
+        local-cache: false
+    - name: Install cargo-c
+      if: inputs.lib == 'dovi'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-c
+    - name: Install dependencies
+      run: .github/workflows/install-dependencies.sh ${{ inputs.lib }} android
+    - name: One Step (compile only)
+      run: .github/workflows/onestep.sh ${{ inputs.lib }} android ${{ inputs.draft }} ${{ inputs.verbose }}
+      env:
+        ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+    - name: Upload dist
+      uses: actions/upload-artifact@v4
+      with:
+        name: dist-android
+        path: build/dist/*
+        retention-days: 1
+        if-no-files-found: error
+
+  build-ohos:
+    name: compile ${{ inputs.lib }} for ohos
+    if: inputs.platform == 'all'
+    needs: prep
+    runs-on: ${{ inputs.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MR_SKIP_PUBLISH: '1'
+      MR_RELEASE_DATE: ${{ needs.prep.outputs.release_date }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+    - name: Setup HarmonyOS native SDK
+      shell: bash
+      run: python3 .github/workflows/setup-ohos-sdk.py
+    - name: Install cargo-c
+      if: inputs.lib == 'dovi'
+      uses: taiki-e/install-action@v2
+      with:
+        tool: cargo-c
+    - name: Install dependencies
+      run: .github/workflows/install-dependencies.sh ${{ inputs.lib }} ohos
+    - name: One Step (compile only)
+      run: .github/workflows/onestep.sh ${{ inputs.lib }} ohos ${{ inputs.draft }} ${{ inputs.verbose }}
+    - name: Upload dist
+      uses: actions/upload-artifact@v4
+      with:
+        name: dist-ohos
+        path: build/dist/*
+        retention-days: 1
+        if-no-files-found: error
+
+  publish:
+    name: publish ${{ inputs.lib }} for all
+    if: inputs.platform == 'all'
+    needs: [prep, build-apple, build-android, build-ohos]
+    runs-on: ${{ inputs.os }}
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      MR_PUBLISH_ONLY: '1'
+      MR_RELEASE_DATE: ${{ needs.prep.outputs.release_date }}
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v5
+    - name: Download dist artifacts
+      uses: actions/download-artifact@v4
+      with:
+        pattern: dist-*
+        path: build/dist
+        merge-multiple: true
+    - name: Publish release
+      run: .github/workflows/onestep.sh ${{ inputs.lib }} all ${{ inputs.draft }} ${{ inputs.verbose }}
