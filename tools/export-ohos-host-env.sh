@@ -39,7 +39,10 @@ function install_depends() {
         echo "[✅] ${name}: $("$check_name" --version | head -n 1)"
         return 0
     else
-        if [[ "$name" == "rustup" || "$name" == "cargo" ]]; then
+        if [[ "$(uname)" == "Linux" ]]; then
+            echo "will use apt-get install ${name}."
+            sudo apt-get update -qq && sudo apt-get install -y -qq "$name"
+        elif [[ "$name" == "rustup" || "$name" == "cargo" ]]; then
             echo "will install rustup-init."
             brew install rustup-init
             rustup-init -y
@@ -67,7 +70,7 @@ export -f my_sed_i
 
 case "$OSTYPE" in
   darwin*)  HOST_TAG="darwin-x86_64"; export -f install_depends ;;
-  linux*)   HOST_TAG="linux-x86_64" ;;
+  linux*)   HOST_TAG="linux-x86_64"; export -f install_depends ;;
   msys)
     case "$(uname -m)" in
       x86_64) HOST_TAG="windows-x86_64" ;;
