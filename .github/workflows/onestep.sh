@@ -31,7 +31,7 @@ else
 fi
 
 export HOMEBREW_NO_AUTO_UPDATE=1
-export RELEASE_DATE=$(TZ=UTC-8 date +'%y%m%d%H%M%S')
+export RELEASE_DATE=${MR_RELEASE_DATE:-$(TZ=UTC-8 date +'%y%m%d%H%M%S')}
 
 source ./configs/libs/${CONFIG_NAME}.sh
 export RELEASE_VERSION=$GIT_REPO_VERSION
@@ -296,6 +296,11 @@ function upgrade()
 
 function publish()
 {
+        # 并行编译 job 只产出 artifact，发布统一在 publish job 做
+        if [[ -n "$MR_SKIP_PUBLISH" ]]; then
+            echo "---Skip publish (MR_SKIP_PUBLISH)--------------------------------------"
+            return 0
+        fi
     echo "---Create Release--------------------------------------"
     local release_args=()
     if [[ $DRAFT ]]; then
@@ -318,6 +323,11 @@ function publish()
 
 function main()
 {
+        # publish job：build/dist 已由 artifact 汇总，只发布不编译
+        if [[ -n "$MR_PUBLISH_ONLY" ]]; then
+            publish
+            return 0
+        fi
     case $PLAT in
         ios)
             init_platform $PLAT
