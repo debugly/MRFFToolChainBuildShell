@@ -154,14 +154,31 @@ def select_host(system=None, machine=None):
     raise ValueError(f'Unsupported SDK host: {system}/{machine}')
 
 
-def download_archive(url, archive):
+def download_archive(url, archive, member=None):
     archive = Path(archive)
     partial = archive.with_suffix(archive.suffix + '.part')
     try:
-        subprocess.run(['curl', '--fail', '--location', '--retry', '3',
-                        '--retry-delay', '5', '--connect-timeout', '30',
-                        '--proto', '=https', '--proto-redir', '=https',
-                        '--output', str(partial), url], check=True)
+        if member:
+            # Stream the upstream tar.gz and extract only the native ZIP,
+            # so the multi-GB bundle never lands on disk.
+            with open(partial, 'wb') as out:
+                curl = subprocess.Popen(
+                    ['curl', '--fail', '--location', '--retry', '3',
+                     '--retry-delay', '5', '--connect-timeout', '30',
+                     '--proto', '=https', '--proto-redir', '=https', url],
+                    stdout=subprocess.PIPE)
+                tar = subprocess.Popen(['tar', '-xzO', member],
+                                       stdin=curl.stdout, stdout=out)
+                curl.stdout.close()
+                tar_rc = tar.wait()
+                curl_rc = curl.wait()
+            if tar_rc != 0 or curl_rc != 0:
+                raise ValueError(f'Failed to extract {member} from {url}')
+        else:
+            subprocess.run(['curl', '--fail', '--location', '--retry', '3',
+                            '--retry-delay', '5', '--connect-timeout', '30',
+                            '--proto', '=https', '--proto-redir', '=https',
+                            '--output', str(partial), url], check=True)
         partial.replace(archive)
     finally:
         partial.unlink(missing_ok=True)
@@ -196,7 +213,9 @@ def main(argv=None):
     archive = args.archive
     if archive is None:
         archive = work / 'native.zip'
-        download_archive(manifest['hosts'][host]['url'], archive)
+        entry = manifest['hosts'][host]
+        member = entry.get('source_member') if entry['url'].endswith('.tar.gz') else None
+        download_archive(entry['url'], archive, member)
     verify_checksum(archive, manifest['hosts'][host]['sha256'])
     print('SHA256 verified; extracting native SDK', flush=True)
     native = extract_archive(archive, work / 'sdk')
