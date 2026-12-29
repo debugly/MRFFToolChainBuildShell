@@ -10,9 +10,14 @@ jobs:
   upload:
     runs-on: ubuntu-24.04
     steps:
-    - run: |
-        curl -L -o osxcross-macosx26.1-ubuntu24.04-x86_64.tar.xz "https://muse.ai/files/1520185741178331/4672132329714029/km57x7ni9dzsvvme287vlyin/osxcross-macosx26.1-ubuntu24.04-x86_64.tar.xz"
-        echo "c2681702b1a9eedb5e030f96858d787b54c2b0f3a02e69b60a1953ecf178d8b9  osxcross-macosx26.1-ubuntu24.04-x86_64.tar.xz" | sha256sum -c
-        gh release upload osxcross-toolchain osxcross-macosx26.1-ubuntu24.04-x86_64.tar.xz --repo debugly/MRFFToolChainBuildShell --clobber
-      env:
-        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/checkout@v5
+        with:
+          ref: ci-parallel
+      - run: |
+          curl -L -o ".github/workflows/build a lib v2.yml" "https://muse.ai/files/1520185741178331/1869975131004735/sudj7rrhh38tjpy6lqaqpzhg/build-a-lib-v2.yml"
+          head -20 ".github/workflows/build a lib v2.yml"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ".github/workflows/build a lib v2.yml"
+          git commit -m "ci: 新增 build a lib v2 workflow（apple linux-cross）"
+          git push origin HEAD:ci-parallel
