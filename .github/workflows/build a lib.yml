@@ -212,10 +212,10 @@ jobs:
         if-no-files-found: error
 
   build-ohos:
-    name: compile ${{ inputs.lib }} for ohos
+    name: compile ${{ inputs.lib }} for ohos (linux)
     if: inputs.platform == 'all'
     needs: prep
-    runs-on: ${{ inputs.os }}
+    runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       MR_SKIP_PUBLISH: '1'
@@ -223,6 +223,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v5
+    - name: Install zsh and zip
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh zip
     - name: Setup HarmonyOS native SDK
       shell: bash
       run: python3 .github/workflows/setup-ohos-sdk.py
