@@ -1,5 +1,9 @@
 name: upload osxcross asset
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-parallel]
+    paths: ['.github/workflows/upload-osxcross.yml']
 permissions:
   contents: write
 jobs:
