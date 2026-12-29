@@ -17,7 +17,7 @@
       "source_member": "sdk/packages/ohos-sdk/darwin/native-darwin-x64-5.0.3.135-Release.zip"
     },
     "linux-x86_64": {
-      "url": "https://github.com/debugly/MRFFToolChainBuildShell/releases/download/ohos-native-sdk-5.0.3.135/native-linux-x64-5.0.3.135.zip",
+      "url": "https://repo.huaweicloud.com/openharmony/os/5.0.3-Release/ohos-sdk-windows_linux-public.tar.gz",
       "sha256": "ea394d9030923fe7cd3dd0ceba277b7fa7690bbc340f7ad973a2e0c8acf0e239",
       "source_url": "https://repo.huaweicloud.com/openharmony/os/5.0.3-Release/ohos-sdk-windows_linux-public.tar.gz",
       "source_sha256": "17cabf4aa94b02d9ee7366f49988eee549edbf6666a0743974aa5e1562f4cf88",
