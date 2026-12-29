@@ -31,9 +31,15 @@ def validate_sdk(native, manifest, host):
     description = subprocess.run(['file', '-b', '-L', str(clang)], check=True,
                                  capture_output=True, text=True).stdout
     print(description.strip(), flush=True)
-    arch = host.removeprefix('darwin-')
-    if 'Mach-O' not in description or not re.search(r'\b' + re.escape(arch) + r'\b', description):
-        raise ValueError(f'Expected Mach-O clang for {arch}, got: {description.strip()}')
+if host.startswith('darwin-'):
+        arch = host.removeprefix('darwin-')
+        if 'Mach-O' not in description or not re.search(r'\b' + re.escape(arch) + r'\b', description):
+            raise ValueError(f'Expected Mach-O clang for {arch}, got: {description.strip()}')
+    elif host == 'linux-x86_64':
+        if 'ELF' not in description or 'x86-64' not in description:
+            raise ValueError(f'Expected ELF x86-64 clang, got: {description.strip()}')
+    else:
+        raise ValueError(f'Unsupported SDK host: {host}')
     subprocess.run([str(clang), '--version'], check=True)
 
 
@@ -61,7 +67,7 @@ def load_manifest(path):
         if not isinstance(data.get(key), str) or not data[key]:
             raise ValueError(f'Manifest requires a nonempty {key} string')
     hosts = data.get('hosts', {})
-    for host in ('darwin-arm64', 'darwin-x86_64'):
+    for host in ('darwin-arm64', 'darwin-x86_64', 'linux-x86_64'):
         entry = hosts.get(host, {})
         url = entry.get('url', '')
         if not isinstance(url, str) or urlsplit(url).scheme != 'https' or not urlsplit(url).netloc:
@@ -138,9 +144,14 @@ def select_host(system=None, machine=None):
     machine = platform.machine() if machine is None else machine
     aliases = {'arm64': 'arm64', 'aarch64': 'arm64',
                'x86_64': 'x86_64', 'amd64': 'x86_64'}
-    if system != 'Darwin' or machine.lower() not in aliases:
+    if machine.lower() not in aliases:
         raise ValueError(f'Unsupported SDK host: {system}/{machine}')
-    return 'darwin-' + aliases[machine.lower()]
+    arch = aliases[machine.lower()]
+    if system == 'Darwin':
+        return 'darwin-' + arch
+    if system == 'Linux' and arch == 'x86_64':
+        return 'linux-x86_64'
+    raise ValueError(f'Unsupported SDK host: {system}/{machine}')
 
 
 def download_archive(url, archive):
