@@ -1,0 +1,43 @@
+name: upload osxcross assets
+# 临时 workflow：把纯工具链包 + 三个平台 SDK tar 上传到 release
+# osxcross-toolchain 做 asset。SDK 从 Matt NAS 公开目录下载，
+# 纯工具链包从 Muse 临时存储下载（链接过期后需更新）。
+# 全部 sha256 校验后 gh release upload --clobber。
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-parallel]
+    paths: ['.github/workflows/upload-osxcross.yml']
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Download and verify assets
+      run: |
+        set -euo pipefail
+        NAS=https://debugly.synology.me:8899/public/software/osxcross/tarballs
+        curl -fL --retry 3 -o sdk-macos-15.2.tar.xz "$NAS/sdk-macos-15.2.tar.xz"
+        curl -fL --retry 3 -o sdk-ios-18.2.tar.xz "$NAS/sdk-ios-18.2.tar.xz"
+        curl -fL --retry 3 -o sdk-tvos-18.2.tar.xz "$NAS/sdk-tvos-18.2.tar.xz"
+        curl -fL --retry 3 -o osxcross-toolchain-ubuntu24.04-x86_64.tar.xz \
+          "https://muse.ai/files/1520185741178331/2655670838215191/kghpvk4jdvda4sjv0kixrfu3/osxcross-toolchain-ubuntu24.04-x86_64.tar.xz"
+        cat > sha256sums.txt <<'EOF'
+        34ce418847cdd139de05834bed82ace903fd561affc3f781697b9bf8615c7f5a  sdk-macos-15.2.tar.xz
+        49e70314a56772444ec0b603e8d2353888ee051402f4a99504c371314739c547  sdk-ios-18.2.tar.xz
+        ea8cb2699b75e5b2ceee2c0f633a905a96141773fcf52020ac88ff86977f72fa  sdk-tvos-18.2.tar.xz
+        e21e413a392ce639e0bf8f649313a2e5c205e1aaa0be2d43961674a90e7bb91d  osxcross-toolchain-ubuntu24.04-x86_64.tar.xz
+        EOF
+        sha256sum -c sha256sums.txt
+        ls -lh *.tar.xz
+    - name: Upload to release osxcross-toolchain
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload osxcross-toolchain \
+          sdk-macos-15.2.tar.xz \
+          sdk-ios-18.2.tar.xz \
+          sdk-tvos-18.2.tar.xz \
+          osxcross-toolchain-ubuntu24.04-x86_64.tar.xz \
+          --repo debugly/MRFFToolChainBuildShell --clobber

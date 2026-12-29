@@ -28,24 +28,29 @@ for d in /usr/lib/llvm-*/bin; do [[ -d "$d" ]] && export PATH="$d:$PATH"; done
 # ---- SDK 检测：缺 SDK 直接报错，不假装能编 ----
 case "$PLAT" in
     macos)
-        SDKROOT=$(ls -d "$OSCROSS_HOME"/SDK/MacOSX*.sdk 2>/dev/null | head -1)
-        [[ -n "$SDKROOT" ]] || { echo "ERROR: MacOSX SDK not found in $OSCROSS_HOME/SDK" >&2; exit 1; }
-        DEPLOY_FLAG="-mmacosx-version-min=10.14"
+        # 优先用 setup-osxcross.sh macos 下载的专用 SDK（Xcode 16.2 / 15.2），
+        # 没有时回退到工具链包内含的社区 MacOSX SDK。
+        if [[ -d "$SDK_DIR/MacOSX.sdk/usr/include" ]]; then
+            SDKROOT="$SDK_DIR/MacOSX.sdk"
+        else
+            SDKROOT=$(ls -d "$OSCROSS_HOME"/SDK/MacOSX*.sdk 2>/dev/null | head -1)
+        fi
+        [[ -n "${SDKROOT:-}" ]] || { echo "ERROR: MacOSX SDK not found (run setup-osxcross.sh macos)" >&2; exit 1; }
+        TARGET_OS="macosx10.14"
         ARCHS=(arm64 x86_64)
         SIM_ARCHS=()
         ;;
     ios|tvos)
         if [[ "$PLAT" == ios ]]; then
-            SDK_NAME=iPhoneOS; SIM_SDK_NAME=iPhoneSimulator; DEPLOY_FLAG="-miphoneos-version-min=12.0"; SIM_FLAG="-mios-simulator-version-min=12.0"
+            SDK_NAME=iPhoneOS; SIM_SDK_NAME=iPhoneSimulator; TARGET_OS="ios12.0"; SIM_TARGET_OS="ios12.0-simulator"
         else
-            SDK_NAME=AppleTVOS; SIM_SDK_NAME=AppleTVSimulator; DEPLOY_FLAG="-mappletvos-version-min=12.0"; SIM_FLAG="-mtvos-simulator-version-min=12.0"
+            SDK_NAME=AppleTVOS; SIM_SDK_NAME=AppleTVSimulator; TARGET_OS="tvos12.0"; SIM_TARGET_OS="tvos12.0-simulator"
         fi
         SDKROOT="${SDK_DIR}/${SDK_NAME}.sdk"
         if [[ ! -d "$SDKROOT/usr/include" ]]; then
             echo "ERROR: $SDK_NAME SDK missing for linux-cross $PLAT build." >&2
-            echo "Provide it by placing ${SDK_NAME}.sdk under $SDK_DIR" >&2
-            echo "or setting ${SDK_NAME^^}_SDK_URL to a SDK tarball URL" >&2
-            echo "(extract from Xcode on a Mac; not bundled in the osxcross asset)." >&2
+            echo "Run setup-osxcross.sh $PLAT first (downloads the $PLAT SDK" >&2
+            echo "release asset), or place ${SDK_NAME}.sdk under $SDK_DIR." >&2
             exit 1
         fi
         ARCHS=(arm64)
@@ -77,17 +82,20 @@ if [[ -n "$PATCHES" && -d "$ROOT_DIR/$PATCHES" && ! -f "$SRC_DIR/.mr-patched" ]]
     touch "$SRC_DIR/.mr-patched"
 fi
 
-# osxcross wrapper 前缀（darwin 版本随 SDK 变，动态探测）
-prefix_for() { ls "$OSCROSS_HOME/bin/$1-apple-darwin"*-clang | head -1 | sed 's/-clang$//'; }
+# 编译器：直接用 clang + -target（osxcross wrapper 只认 macOS target，
+# iOS/tvOS 无法通过 wrapper；纯 clang + -isysroot 三平台通用，
+# framework/系统库链接走 SDK 内 .tbd 存根 + ld64.lld）。
+CLANG="$(command -v clang)" CXX_BIN="$(command -v clang++)"
+[[ -n "$CLANG" ]] || { echo "ERROR: clang not found (apt install clang llvm)" >&2; exit 1; }
 
-build_arch() { # $1=arch $2=sdkroot $3=deploy_flag $4=prefix_dir
-    local arch="$1" sdkroot="$2" deploy="$3" prefix="$4"
-    local wp; wp=$(prefix_for "$arch")
-    export CC="$wp-clang" CXX="$wp-clang++" AR="$wp-ar" RANLIB="$wp-ranlib" \
-           STRIP="$wp-strip" LD="$wp-ld" SDKROOT="$sdkroot"
-    export CFLAGS="-isysroot $sdkroot $deploy -Os"
+build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
+    local arch="$1" sdkroot="$2" target_os="$3" prefix="$4"
+    local triple="${arch}-apple-${target_os}"
+    export CC="$CLANG -target $triple" CXX="$CXX_BIN -target $triple" \
+           AR="llvm-ar" RANLIB="llvm-ranlib" STRIP="llvm-strip" SDKROOT="$sdkroot"
+    export CFLAGS="-target $triple -isysroot $sdkroot -Os"
     export CXXFLAGS="$CFLAGS"
-    export LDFLAGS="-isysroot $sdkroot $deploy"
+    export LDFLAGS="-target $triple -isysroot $sdkroot -fuse-ld=lld"
     local build_dir="$SRC_DIR/build-cross-$PLAT-$arch"
     rm -rf "$build_dir"; mkdir -p "$build_dir"
 
@@ -96,16 +104,16 @@ build_arch() { # $1=arch $2=sdkroot $3=deploy_flag $4=prefix_dir
         [[ "$arch" == x86_64 ]] && { cpu_family=x86_64; cpu=x86_64; }
         cat > "$build_dir/cross.txt" <<EOF
 [binaries]
-c = '$wp-clang'
-cpp = '$wp-clang++'
-ar = '$wp-ar'
-strip = '$wp-strip'
+c = '$CLANG'
+cpp = '$CXX_BIN'
+ar = 'llvm-ar'
+strip = 'llvm-strip'
 pkg-config = 'pkg-config'
 [built-in options]
-c_args = ['-isysroot', '$sdkroot', '$deploy', '-Os']
-cpp_args = ['-isysroot', '$sdkroot', '$deploy', '-Os']
-c_link_args = ['-isysroot', '$sdkroot', '$deploy']
-cpp_link_args = ['-isysroot', '$sdkroot', '$deploy']
+c_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
+cpp_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
+c_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
+cpp_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
 [host_machine]
 system = 'darwin'
 cpu_family = '$cpu_family'
@@ -128,7 +136,8 @@ EOF
         cmake -S "$SRC_DIR" -B "$build_dir" \
             -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_OSX_ARCHITECTURES="$arch" \
             -DCMAKE_OSX_SYSROOT="$sdkroot" \
-            -DCMAKE_C_COMPILER="$wp-clang" -DCMAKE_CXX_COMPILER="$wp-clang++" \
+            -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CXX_BIN" \
+            -DCMAKE_C_COMPILER_TARGET="$triple" -DCMAKE_CXX_COMPILER_TARGET="$triple" \
             -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=OFF \
             ${CMAKE_FLAGS:-}
         cmake --build "$build_dir" -j"$(nproc)"
@@ -143,13 +152,13 @@ EOF
 PRODUCT="$ROOT_DIR/build/product/${PLAT}-cross"
 rm -rf "$PRODUCT"; mkdir -p "$PRODUCT"
 
-make_universal() { # $1=输出目录名 $2=sdkroot $3=deploy_flag $4..=archs
-    local out_name="$1" sdkroot="$2" deploy="$3"; shift 3
+make_universal() { # $1=输出目录名 $2=sdkroot $3=target_os $4..=archs
+    local out_name="$1" sdkroot="$2" target_os="$3"; shift 3
     local archs=("$@")
     local first=""
     for arch in "${archs[@]}"; do
         local prefix="$PRODUCT/$out_name-$arch"
-        build_arch "$arch" "$sdkroot" "$deploy" "$prefix"
+        build_arch "$arch" "$sdkroot" "$target_os" "$prefix"
         [[ -z "$first" ]] && first="$prefix"
     done
     local out="$PRODUCT/$out_name/$LIB_NAME"
@@ -176,12 +185,12 @@ LOG="$DIST_DIR/compile-${LIB}-${PLAT}.log"
     git -C "$SRC_DIR" log -n 1 | cat
 } > "$LOG"
 
-make_universal universal "$SDKROOT" "$DEPLOY_FLAG" "${ARCHS[@]}" 2>&1 | tee -a "$LOG"
+make_universal universal "$SDKROOT" "$TARGET_OS" "${ARCHS[@]}" 2>&1 | tee -a "$LOG"
 
 if [[ ${#SIM_ARCHS[@]} -gt 0 ]]; then
     SIM_SDKROOT="${SDK_DIR}/${SIM_SDK_NAME}.sdk"
     if [[ -d "$SIM_SDKROOT/usr/include" ]]; then
-        make_universal universal-simulator "$SIM_SDKROOT" "$SIM_FLAG" "${SIM_ARCHS[@]}" 2>&1 | tee -a "$LOG"
+        make_universal universal-simulator "$SIM_SDKROOT" "$SIM_TARGET_OS" "${SIM_ARCHS[@]}" 2>&1 | tee -a "$LOG"
     else
         echo "ERROR: $SIM_SDK_NAME SDK missing, cannot build simulator slice" >&2
         exit 1
