@@ -243,13 +243,8 @@ jobs:
       uses: actions/checkout@v5
     - name: Install zsh and zip
       run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh zip
-    - uses: nttld/setup-ndk@v1
-      id: setup-ndk
-      with:
-        ndk-version: r27c
-        add-to-path: true
-        link-to-sdk: true
-        local-cache: false
+    - name: Setup slim Android NDK r27c
+      run: bash tools/setup-android-ndk.sh
     - name: Install cargo-c
       if: inputs.lib == 'dovi'
       uses: taiki-e/install-action@v2
@@ -259,8 +254,6 @@ jobs:
       run: .github/workflows/install-dependencies.sh ${{ inputs.lib }} android
     - name: One Step (compile only)
       run: .github/workflows/onestep.sh ${{ inputs.lib }} android ${{ inputs.draft }} ${{ inputs.verbose }}
-      env:
-        ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
     - name: Upload dist
       uses: actions/upload-artifact@v4
       with:
