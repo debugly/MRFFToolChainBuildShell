@@ -257,6 +257,52 @@ make_universal() { # $1=输出目录名 $2=sdkroot $3=target_os $4..=archs
         fi
     done
     cp -R "$first/lib/pkgconfig" "$out/lib/" 2>/dev/null || true
+    # ffmpeg 私有头文件（照官方 do-compile/apple/ffmpeg.sh 清单）：
+    # make install 只装公开头，ffmpeg-kit/hls.c 还需要这些私有头。
+    # config.h/config_components.h 在 out-of-tree build 目录（取首 arch，
+    # 与 include 取首 arch 一致），其余在源码目录。
+    if [[ "$LIB" == ffmpeg* ]]; then
+        local ff_build="$SRC_DIR/build-cross-$PLAT-${archs[0]}"
+        mkdir -p "$out/include/libffmpeg" "$out/include/libavformat" \
+                 "$out/include/libavcodec/x86" "$out/include/libavutil/x86"
+        cp -f "$ff_build/config.h" "$out/include/libffmpeg/"
+        cp -f "$ff_build/config_components.h" "$out/include/libffmpeg/" 2>/dev/null || true
+        cp -f "$SRC_DIR/libavutil/getenv_utf8.h" "$out/include/libavutil/" 2>/dev/null || true
+        cp -f "$SRC_DIR/libavutil/internal.h" "$out/include/libavutil/"
+        cp -f "$SRC_DIR/libavutil/libm.h" "$out/include/libavutil/"
+        cp -f "$SRC_DIR/libavutil/attributes_internal.h" "$out/include/libavutil/" 2>/dev/null || true
+        cp -f "$SRC_DIR/libavcodec/mathops.h" "$out/include/libavcodec/"
+        cp -f "$SRC_DIR/libavcodec/x86/mathops.h" "$out/include/libavcodec/x86/"
+        cp -f "$SRC_DIR/libavutil/x86/asm.h" "$out/include/libavutil/x86/"
+        cp -f "$SRC_DIR/libavformat/demux.h" "$out/include/libavformat/" 2>/dev/null || true
+        cp -f "$SRC_DIR/libavformat/http.h" "$out/include/libavformat/" 2>/dev/null || true
+        cp -f "$SRC_DIR/libavformat/hls_sample_encryption.h" "$out/include/libavformat/" 2>/dev/null || true
+        echo "packaged ffmpeg private headers"
+    elif [[ "$LIB" == ijkffmpeg ]]; then
+        # 照官方 do-compile/apple/ijkffmpeg.sh：只拷 config.h
+        mkdir -p "$out/include/libffmpeg"
+        cp -f "$SRC_DIR/build-cross-$PLAT-${archs[0]}/config.h" \
+              "$out/include/libffmpeg/config.h"
+    fi
+    # .pc 修正（照官方 do-compile/apple/any.sh）：prefix/libdir/includedir
+    # 指向官方布局 build/product/<plat>/universal[-simulator]/<lib>，
+    # 而非本机 per-arch prefix；.tbd 路径换 -lNAME，删 SDK include 路径。
+    if ls "$out/lib/pkgconfig"/*.pc >/dev/null 2>&1; then
+        local pc_prefix="$ROOT_DIR/build/product/$PLAT/$out_name/$LIB_NAME"
+        local pc
+        for pc in "$out/lib/pkgconfig"/*.pc; do
+            sed -i.bak \
+                -e "s|^prefix=.*|prefix=$pc_prefix|" \
+                -e "s|^libdir=.*|libdir=$pc_prefix/lib|" \
+                -e "s|^includedir=.*|includedir=$pc_prefix/include|" \
+                -e 's|[^ ]*lib\([^ /]*\)\.tbd|-l\1|g' \
+                -e 's|-I/Applications/Xcode[^ ]*usr/include||g' \
+                -e 's|-I/[^ ]*/SDKs/[^ ]*/usr/include||g' \
+                -e 's|-I/[^ ]*\.sdk/usr/include||g' \
+                "$pc" && rm -f "$pc.bak"
+        done
+        echo "fixed pkgconfig prefix: $pc_prefix"
+    fi
     # 官方发布 zip 包含 ffmpeg + 全部外部依赖目录。依赖预编译包由
     # install-dependencies 解压在 build/product/<plat>/universal[-simulator]/<dep>/，
     # 打包前拷进产物目录（simulator 对应 universal-simulator）再 zip；
