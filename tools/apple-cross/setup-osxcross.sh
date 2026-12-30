@@ -5,13 +5,14 @@
 # 三平台工具链汇总 release；旧 release osxcross-toolchain 保留不删）：
 #   - 纯工具链包 osxcross-toolchain-ubuntu24.04-x86_64.tar.xz（osxcross
 #     wrapper + toolchain.cmake，不含任何 SDK，约 177KB）
-#   - 平台 SDK（已删 .a/.dylib/man，只留头文件/.tbd），两套版本可选：
-#       默认（Xcode 16.2 抽取）: macos-sdk-15.2 / ios-sdk-18.2 / tvos-sdk-18.2
+#   - 平台 SDK（已删 .a/.dylib/man，只留头文件/.tbd），三套版本可选：
+#       默认 26.1:               macos-sdk-26.1 / ios-sdk-26.1 / tvos-sdk-26.1
+#       15.2/18.2（Xcode 16.2）: macos-sdk-15.2 / ios-sdk-18.2 / tvos-sdk-18.2
 #       27.2:                    macos-sdk-27.2 / ios-sdk-27.2 / tvos-sdk-27.2
 #     macos 包内 MacOSX.sdk；ios 包内 iPhoneOS+iPhoneSimulator；
 #     tvos 包内 AppleTVOS+AppleTVSimulator。每个 job 只下自己平台的。
 #
-# 用法: setup-osxcross.sh [ios|macos|tvos] [15.2/18.2|27.2] [目标目录]
+# 用法: setup-osxcross.sh [ios|macos|tvos] [26.1|15.2/18.2|27.2] [目标目录]
 #       （不带平台参数时只装工具链，兼容旧调用；平台也可由
 #         APPLE_CROSS_PLATFORM、SDK 版本也可由 APPLE_SDK_VERSION 指定）
 # 环境变量:
@@ -25,18 +26,18 @@
 set -euo pipefail
 
 PLATFORM="${APPLE_CROSS_PLATFORM:-}"
-SDK_VERSION="${APPLE_SDK_VERSION:-15.2/18.2}"
+SDK_VERSION="${APPLE_SDK_VERSION:-26.1}"
 DEST=""
 for arg in "$@"; do
     case "$arg" in
         ios|macos|tvos) PLATFORM="$arg" ;;
-        15.2/18.2|27.2) SDK_VERSION="$arg" ;;
+        26.1|15.2/18.2|27.2) SDK_VERSION="$arg" ;;
         *) DEST="$arg" ;;
     esac
 done
 case "$SDK_VERSION" in
-    15.2/18.2|27.2) ;;
-    *) echo "ERROR: unsupported APPLE_SDK_VERSION '$SDK_VERSION' (expect 15.2/18.2 or 27.2)" >&2; exit 1 ;;
+    26.1|15.2/18.2|27.2) ;;
+    *) echo "ERROR: unsupported APPLE_SDK_VERSION '$SDK_VERSION' (expect 26.1, 15.2/18.2 or 27.2)" >&2; exit 1 ;;
 esac
 DEST="${DEST:-${RUNNER_TEMP:-/tmp}/osxcross}"
 
@@ -80,6 +81,9 @@ sdk_spec() { # $1=platform $2=sdk_version -> "文件名 sha256 校验用.sdk目�
         15.2/18.2:macos) echo "macos-sdk-15.2.tar.xz 34ce418847cdd139de05834bed82ace903fd561affc3f781697b9bf8615c7f5a MacOSX.sdk" ;;
         15.2/18.2:ios)   echo "ios-sdk-18.2.tar.xz 49e70314a56772444ec0b603e8d2353888ee051402f4a99504c371314739c547 iPhoneOS.sdk" ;;
         15.2/18.2:tvos)  echo "tvos-sdk-18.2.tar.xz ea8cb2699b75e5b2ceee2c0f633a905a96141773fcf52020ac88ff86977f72fa AppleTVOS.sdk" ;;
+        26.1:macos) echo "macos-sdk-26.1.tar.xz 8b1fef718e287494b5419c0192bac20ddcd249fc893507ecaddd43f0fb3c2079 MacOSX.sdk" ;;
+        26.1:ios)   echo "ios-sdk-26.1.tar.xz 359fab2489b0be761fe065db9ff1a67ad3b5b92b0504a0d6d96ae741d6869e1d iPhoneOS.sdk" ;;
+        26.1:tvos)  echo "tvos-sdk-26.1.tar.xz 6c4be1af5146cc73566dbc175e5d89ad272fda3350a2e0cbc4717b93e0232cec AppleTVOS.sdk" ;;
         27.2:macos) echo "macos-sdk-27.2.tar.xz 8e1fb68b4cf933b0b8f80146f936a7ef2f43cb5c2b9a40275a8bfbaea2acb98b MacOSX.sdk" ;;
         27.2:ios)   echo "ios-sdk-27.2.tar.xz 6cfea112cb72ef669a805cee14aa7d53073e80ecaa90d0115076be2b7e7b8e4f iPhoneOS.sdk" ;;
         27.2:tvos)  echo "tvos-sdk-27.2.tar.xz 20aa533b051fac19a86d4e8ae7c6f9351eb23e3f6956046bc640f45de8ce5cd5 AppleTVOS.sdk" ;;
