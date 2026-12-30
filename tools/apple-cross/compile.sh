@@ -67,6 +67,13 @@ case "$PLAT" in
         ;;
 esac
 
+# deployment target 按 lib 覆盖（照官方 shaderc/placebo 脚本）
+case "$LIB:$PLAT" in
+    shaderc:macos|placebo:macos) TARGET_OS="macosx11.0" ;;
+    shaderc:ios)  TARGET_OS="ios13.0";  SIM_TARGET_OS="ios13.0-simulator" ;;
+    shaderc:tvos) TARGET_OS="tvos13.0"; SIM_TARGET_OS="tvos13.0-simulator" ;;
+esac
+
 # ---- lib 配置与源码 ----
 # shellcheck disable=SC1091
 source "./configs/libs/${LIB}.sh"
@@ -90,13 +97,23 @@ BUILD_SYSTEM=""
 case "$LIB" in
     webp)       CMAKE_FLAGS="-DWEBP_LINK_STATIC=ON -DCMAKE_MACOSX_BUNDLE=NO -DWEBP_ENABLE_SIMD=ON -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPINFO=OFF -DWEBP_BUILD_LIBWEBPMUX=OFF -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF -DWEBP_NEAR_LOSSLESS=OFF" ;;
     soundtouch) CMAKE_FLAGS="-DSOUNDSTRETCH=0" ;;
-    uavs3d)     CMAKE_FLAGS="-DCOMPILE_10BIT=1" ;;
+    uavs3d)     CMAKE_SRC="$SRC_DIR/source"; CMAKE_FLAGS="-DCOMPILE_10BIT=1" ;;
     opus)       BUILD_SYSTEM=cmake ;;  # 官方走 cmake，meson 默认选项会编 docs/tests
     ass)        MESON_FLAGS="-Dtest=disabled -Dprofile=disabled -Dfontconfig=disabled -Dcoretext=enabled -Dasm=disabled -Dlibunibreak=enabled" ;;
     bluray)     MESON_FLAGS="-Denable_docs=false -Denable_tools=false -Denable_devtools=false -Denable_examples=false -Dbdj_jar=disabled -Dfontconfig=disabled -Dfreetype=disabled -Dlibxml2=enabled --wrap-mode=nofallback" ;;
     harfbuzz)   MESON_FLAGS="-Ddocs=disabled -Dcairo=disabled -Dchafa=disabled -Dtests=disabled -Dfreetype=enabled" ;;
     freetype)   MESON_FLAGS="-Dpng=disabled -Dharfbuzz=disabled" ;;
     fribidi)    MESON_FLAGS="-Ddocs=false -Dbin=false -Dtests=false" ;;
+    openssl|openssl3) BUILD_SYSTEM=openssl ;;
+    x264)       CONFIGURE_FLAGS="--enable-pic --disable-cli" ;;
+    x265)       CMAKE_SRC="$SRC_DIR/source"
+                CMAKE_FLAGS="-DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF" ;;
+    shaderc)    CMAKE_FLAGS="-DSHADERC_SKIP_TESTS=ON -DCMAKE_MACOSX_BUNDLE=OFF" ;;
+    placebo)    MESON_FLAGS="-Dvulkan=enabled -Dshaderc=enabled -Dglslang=disabled -Dopengl=disabled -Dd3d11=disabled -Dlcms=enabled -Dtests=false -Dbench=false -Ddemos=false -Dxxhash=disabled" ;;
+    fontconfig) MESON_FLAGS="-Ddoc=disabled -Dtests=disabled -Dtools=disabled -Dcache-build=disabled -Dnls=disabled -Dxml-backend=libxml2 -Dfontations=disabled" ;;
+    dvdread)    MESON_FLAGS="-Dlibdvdcss=disabled -Denable_docs=false" ;;
+    dvdnav)     CONFIGURE_FLAGS="--disable-dependency-tracking --disable-silent-rules --disable-apidoc" ;;
+    lcms2)      MESON_FLAGS="-Dtests=disabled -Djpeg=disabled -Dtiff=disabled -Dutils=false" ;;
 esac
 # 应用 patches/<lib>-<version> 或 PATCH_DIR（与 mac 流程一致的目录约定）
 PATCHES="${PATCH_DIR:-}"
@@ -108,6 +125,17 @@ if [[ -n "$PATCHES" && -d "$ROOT_DIR/$PATCHES" && ! -f "$SRC_DIR/.mr-patched" ]]
         [[ -e "$p" ]] && git -C "$SRC_DIR" apply "$p"
     done
     touch "$SRC_DIR/.mr-patched"
+fi
+
+# 源码预处理（只跑一次）：shaderc 拉 third_party，placebo 拉子模块+修 utils_gen
+if [[ "$LIB" == shaderc && ! -d "$SRC_DIR/third_party/glslang" ]]; then
+    ( cd "$SRC_DIR" && chmod +x ./utils/git-sync-deps && ./utils/git-sync-deps )
+fi
+if [[ "$LIB" == placebo ]]; then
+    git -C "$SRC_DIR" submodule update --init --recursive --depth 1 \
+        || git -C "$SRC_DIR" submodule update --init --recursive
+    sed -i 's/registry = VkXML(ET.parse(xmlfile))/registry = VkXML(ET.parse(xmlfile).getroot())/g' \
+        "$SRC_DIR/src/vulkan/utils_gen.py" 2>/dev/null || true
 fi
 
 # 编译器：直接用 clang + -target（osxcross wrapper 只认 macOS target，
@@ -153,6 +181,19 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     export LDFLAGS="-target $triple -isysroot $sdkroot -fuse-ld=lld"
     local build_dir="$SRC_DIR/build-cross-$PLAT-$arch"
     rm -rf "$build_dir"; mkdir -p "$build_dir"
+    local is_sim=0; [[ "$target_os" == *simulator* ]] && is_sim=1
+    # per-arch flags（simulator 关 asm，照官方 x264/x265 脚本）
+    [[ "$LIB" == x264 && $is_sim == 1 ]] && CONFIGURE_FLAGS="${CONFIGURE_FLAGS:-} --disable-asm"
+    [[ "$LIB" == x265 && $is_sim == 1 ]] && CMAKE_FLAGS="${CMAKE_FLAGS:-} -DENABLE_ASSEMBLY=OFF"
+    # x264/x265 x86_64 nasm 对象注入 LC_BUILD_VERSION（复用官方 wrapper）
+    if [[ "$LIB" == x264 || "$LIB" == x265 ]] && command -v nasm >/dev/null; then
+        export MR_REAL_NASM="$(command -v nasm)" MR_PLAT="$PLAT" MR_IS_SIMULATOR="$is_sim"
+        MR_DEPLOYMENT_TARGET_VER=$(echo "$target_os" | sed -E 's/^[a-z]+//; s/-simulator$//')
+        export MR_DEPLOYMENT_TARGET_VER
+        mkdir -p "$build_dir/nasm-shim"
+        ln -sfn "$ROOT_DIR/tools/nasm-macho-wrapper.sh" "$build_dir/nasm-shim/nasm"
+        export PATH="$build_dir/nasm-shim:$PATH"
+    fi
 
     # 依赖 pkg-config 注入（所有构建系统）：只看预编译依赖目录，
     # simulator 用 universal-simulator，device/macos 用 universal。
@@ -181,21 +222,75 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
         fi
     fi
 
-    if [[ "$BUILD_SYSTEM" != cmake && -f "$SRC_DIR/meson.build" ]]; then
+    if [[ "$BUILD_SYSTEM" == openssl ]]; then
+        local ossl_target
+        case "$PLAT:$arch" in
+            macos:x86_64) ossl_target=darwin64-x86_64-cc ;;
+            macos:arm64)  ossl_target=darwin64-arm64-cc ;;
+            *)            ossl_target=iphoneos-cross ;;
+        esac
+        local ossl_extra=""; [[ $is_sim == 1 && $arch == x86_64 ]] && ossl_extra="no-asm"
+        # darwin-common 用 $(CROSS_TOP)/SDKs/$(CROSS_SDK) 拼 isysroot，造 symlink 布局
+        local cross_top="$build_dir/cross-top"
+        mkdir -p "$cross_top/SDKs"
+        ln -sfn "$sdkroot" "$cross_top/SDKs/$(basename "$sdkroot")"
+        ( cd "$SRC_DIR"
+          [[ -f Makefile ]] && make distclean >/dev/null 2>&1 || true
+          CROSS_TOP="$cross_top" CROSS_SDK="$(basename "$sdkroot")" \
+          ./Configure no-shared no-engine no-apps no-dynamic-engine \
+              no-static-engine no-dso no-ui-console no-tests \
+              --prefix="$prefix" --openssldir="$prefix" \
+              enable-ec_nistp_64_gcc_128 --release $ossl_extra "$ossl_target" \
+            && make build_libs -j"$(nproc)" && make install_dev )
+    elif [[ "$BUILD_SYSTEM" != cmake && -f "$SRC_DIR/meson.build" ]]; then
+        if [[ "$LIB" == placebo ]]; then
+            # 官方 shaderc 产物无 shaderc.pc，合成一份供 libplacebo 查找
+            if ! pkg-config --exists shaderc 2>/dev/null; then
+                local shaderc_prefix
+                shaderc_prefix=$(echo "$ROOT_DIR/build/product/$PLAT/$uni_dir"/[Ss]haderc)
+                if [[ -d "$shaderc_prefix" ]]; then
+                    mkdir -p "$build_dir/pc"
+                    cat > "$build_dir/pc/shaderc.pc" <<PCEOF
+prefix=$shaderc_prefix
+libdir=\${prefix}/lib
+includedir=\${prefix}/include
+Name: shaderc
+Description: shaderc_combined (synthesized for linux-cross placebo)
+Version: 2026.3
+Libs: -L\${libdir} -lshaderc_combined
+Libs.private: -lc++
+Cflags: -I\${includedir}
+PCEOF
+                    export PKG_CONFIG_LIBDIR="$build_dir/pc:${PKG_CONFIG_LIBDIR:-}"
+                    export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+                fi
+            fi
+            for pc in lcms2 vulkan shaderc; do
+                pkg-config --exists "$pc" || { echo "ERROR: placebo dep pc missing: $pc" >&2; exit 1; }
+            done
+        fi
         local cpu_family=aarch64 cpu=arm64
         [[ "$arch" == x86_64 ]] && { cpu_family=x86_64; cpu=x86_64; }
+        local EXTRA_C_ARGS=""
+        [[ "$LIB" == placebo ]] && EXTRA_C_ARGS=", '-U_LIBCPP_ENABLE_ASSERTIONS'"
         cat > "$build_dir/cross.txt" <<EOF
 [binaries]
 c = '$CLANG'
 cpp = '$CXX_BIN'
+objc = '$CLANG'
+objcpp = '$CXX_BIN'
 ar = 'llvm-ar'
 strip = 'llvm-strip'
 pkg-config = 'pkg-config'
 [built-in options]
-c_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
-cpp_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
+c_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os'${EXTRA_C_ARGS:-}]
+cpp_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os'${EXTRA_C_ARGS:-}]
+objc_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
+objcpp_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-Os']
 c_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
 cpp_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
+objc_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
+objcpp_link_args = ['-target', '$triple', '-isysroot', '$sdkroot', '-fuse-ld=lld']
 [host_machine]
 system = 'darwin'
 cpu_family = '$cpu_family'
@@ -256,21 +351,28 @@ EOF
                   && make -j"$(nproc)" && make install
             )
         else
+            local host_triple="${arch}-apple-darwin"
+            [[ "$LIB" == x264 && "$arch" == arm64 ]] && host_triple="aarch64-apple-darwin"
             ( cd "$build_dir" && "$SRC_DIR/configure" \
                 --prefix="$prefix" --enable-static --disable-shared \
-                --host="${arch}-apple-darwin" ${CONFIGURE_FLAGS:-} \
+                --host="$host_triple" ${CONFIGURE_FLAGS:-} \
               && make -j"$(nproc)" && make install )
         fi
     elif [[ -f "$SRC_DIR/CMakeLists.txt" ]]; then
-        cmake -S "$SRC_DIR" -B "$build_dir" \
-            -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_OSX_ARCHITECTURES="$arch" \
+        cmake -S "${CMAKE_SRC:-$SRC_DIR}" -B "$build_dir" \
+            -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_SYSTEM_PROCESSOR="$arch" -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$arch" \
             -DCMAKE_OSX_SYSROOT="$sdkroot" \
-            -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CXX_BIN" \
+            -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CXX_BIN" -DCMAKE_ASM_COMPILER="$CLANG" -DCMAKE_AR="$(command -v llvm-ar)" -DCMAKE_RANLIB="$(command -v llvm-ranlib)" -DCMAKE_INSTALL_NAME_TOOL="$(command -v llvm-install-name-tool)" -DCMAKE_ASM_COMPILER_TARGET="$triple" \
             -DCMAKE_C_COMPILER_TARGET="$triple" -DCMAKE_CXX_COMPILER_TARGET="$triple" \
             -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=OFF \
             ${CMAKE_FLAGS:-}
         cmake --build "$build_dir" -j"$(nproc)"
         cmake --install "$build_dir"
+        # 官方 post-install：x265 pc 追加 -lc++，shaderc 删 pc
+        if [[ "$LIB" == x265 && -f "$prefix/lib/pkgconfig/x265.pc" ]]; then
+            sed -i 's/Libs.private: \(.*\)/Libs.private: \1 -lc++/' "$prefix/lib/pkgconfig/x265.pc"
+        fi
+        [[ "$LIB" == shaderc ]] && rm -f "$prefix"/lib/pkgconfig/{SPIRV-Tools-shared,SPIRV-Tools,shaderc,shaderc_static}.pc
     else
         echo "ERROR: no meson/configure/cmake build system found for $LIB" >&2
         exit 1
@@ -296,7 +398,12 @@ make_universal() { # $1=输出目录名 $2=sdkroot $3=target_os $4..=archs
     mkdir -p "$out/lib"
     for lib in $LIPO_LIBS; do
         local inputs=()
-        for arch in "${archs[@]}"; do inputs+=("$PRODUCT/$out_name-$arch/lib/${lib}.a"); done
+        for arch in "${archs[@]}"; do
+            local in="$PRODUCT/$out_name-$arch/lib/${lib}.a"
+            # soundtouch 产物是 libSoundTouch.a（大小写不同）
+            [[ -f "$in" ]] || in=$(ls "$PRODUCT/$out_name-$arch/lib/"*.a 2>/dev/null | grep -i "/${lib}.a$" | head -1)
+            inputs+=("$in")
+        done
         if [[ ${#inputs[@]} -eq 1 ]]; then
             cp "${inputs[0]}" "$out/lib/${lib}.a"
         else
