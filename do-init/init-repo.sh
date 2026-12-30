@@ -18,6 +18,10 @@
 
 set -e
 
+# linux runner 无 git identity 时 git am 报 Committer identity unknown
+git config user.name >/dev/null 2>&1 || git config --global user.name "github-actions[bot]"
+git config user.email >/dev/null 2>&1 || git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
 THIS_DIR=$(DIRNAME=$(dirname "$0"); cd "$DIRNAME"; pwd)
 cd "$THIS_DIR"
 

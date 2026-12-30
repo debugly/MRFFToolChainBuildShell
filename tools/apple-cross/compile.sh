@@ -14,6 +14,10 @@
 # 需要依赖的 lib 会在 configure 阶段明确失败，不会静默产出残缺包。
 set -euo pipefail
 
+# git am/apply 在无 identity 的 linux runner 上会报 Committer identity unknown
+git config user.name >/dev/null 2>&1 || git config --global user.name "github-actions[bot]"
+git config user.email >/dev/null 2>&1 || git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
 LIB="$1"
 PLAT="$2"
 ROOT_DIR="$PWD"
@@ -75,6 +79,9 @@ if [[ ! -d "$SRC_DIR/.git" ]]; then
 fi
 # 应用 patches/<lib>-<version> 或 PATCH_DIR（与 mac 流程一致的目录约定）
 PATCHES="${PATCH_DIR:-}"
+if [[ -n "$PATCHES" && ! -d "$ROOT_DIR/$PATCHES" && -d "$ROOT_DIR/configs/libs/$PATCHES" ]]; then
+    PATCHES="configs/libs/$PATCHES"
+fi
 if [[ -n "$PATCHES" && -d "$ROOT_DIR/$PATCHES" && ! -f "$SRC_DIR/.mr-patched" ]]; then
     for p in "$ROOT_DIR/$PATCHES"/*.patch; do
         [[ -e "$p" ]] && git -C "$SRC_DIR" apply "$p"
@@ -128,10 +135,42 @@ EOF
         ninja -C "$build_dir" -j"$(nproc)"
         ninja -C "$build_dir" install
     elif [[ -x "$SRC_DIR/configure" ]]; then
-        ( cd "$build_dir" && "$SRC_DIR/configure" \
-            --prefix="$prefix" --enable-static --disable-shared \
-            --host="${arch}-apple-darwin" ${CONFIGURE_FLAGS:-} \
-          && make -j"$(nproc)" && make install )
+        if [[ "$LIB" == ffmpeg* || "$LIB" == ijkffmpeg ]]; then
+            # ffmpeg configure 不认 autotools 的 --host；复用 mac 标准构建的
+            # ffconfig（module-full + auto-detect-third-libs）拼参数。
+            # 外部依赖预编译包尚未接入 cross：pkg-config 隔离到空目录，
+            # auto-detect 找不到第三方库即自动 disable，不会误用 host 库。
+            (
+                export MR_PLAT="$PLAT" MR_ARCH="$arch" MR_FF_ARCH="$arch" \
+                       MR_TAGET_OS=darwin MR_SYS_ROOT="$sdkroot" MR_FORCE_CROSS=1 \
+                       MR_BUILD_PREFIX="$prefix" MR_BUILD_SOURCE="$SRC_DIR" \
+                       MR_CC="$CLANG -target $triple" \
+                       MR_DEFAULT_CFLAGS="-isysroot $sdkroot -Os" \
+                       PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
+                # ffconfig 脚本按无 set -u 编写（直接引用未定义变量）
+                set +u
+                # shellcheck disable=SC1091
+                source "$ROOT_DIR/configs/ffconfig/module-full.sh"
+                # shellcheck disable=SC1091
+                source "$ROOT_DIR/configs/ffconfig/auto-detect-third-libs.sh"
+                set -u
+                cd "$build_dir" && "$SRC_DIR/configure" \
+                    $COMMON_FF_CFG_FLAGS $THIRD_CFG_FLAGS \
+                    --cc="$CLANG -target $triple" \
+                    --as="perl $ROOT_DIR/tools/gas-preprocessor.pl -arch $arch -- $CLANG -target $triple" \
+                    --ar=llvm-ar --ranlib=llvm-ranlib --strip=llvm-strip --nm=llvm-nm \
+                    --extra-cflags="-isysroot $sdkroot -Os -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
+                    --extra-cxxflags="-isysroot $sdkroot -Os -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
+                    --extra-ldflags="-isysroot $sdkroot -fuse-ld=lld" \
+                    ${CONFIGURE_FLAGS:-} \
+                  && make -j"$(nproc)" && make install
+            )
+        else
+            ( cd "$build_dir" && "$SRC_DIR/configure" \
+                --prefix="$prefix" --enable-static --disable-shared \
+                --host="${arch}-apple-darwin" ${CONFIGURE_FLAGS:-} \
+              && make -j"$(nproc)" && make install )
+        fi
     elif [[ -f "$SRC_DIR/CMakeLists.txt" ]]; then
         cmake -S "$SRC_DIR" -B "$build_dir" \
             -DCMAKE_SYSTEM_NAME=Darwin -DCMAKE_OSX_ARCHITECTURES="$arch" \
