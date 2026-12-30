@@ -78,6 +78,26 @@ if [[ ! -d "$SRC_DIR/.git" ]]; then
         || git clone "$GIT_UPSTREAM" "$SRC_DIR"
     git -C "$SRC_DIR" checkout -q "$GIT_COMMIT" || true
 fi
+# freetype/placebo 等需要子模块（官方 GIT_WITH_SUBMODULE=1）
+if [[ "${GIT_WITH_SUBMODULE:-0}" == 1 && -f "$SRC_DIR/.gitmodules" ]]; then
+    git -C "$SRC_DIR" submodule update --init --recursive --depth 1 \
+        || git -C "$SRC_DIR" submodule update --init --recursive
+fi
+
+# ---- 逐 lib 专用 flags（照官方 do-compile/apple/<lib>.sh）----
+# 通用自动探测丢了这些参数是 ass/bluray/webp 等失败的主因。
+BUILD_SYSTEM=""
+case "$LIB" in
+    webp)       CMAKE_FLAGS="-DWEBP_LINK_STATIC=ON -DCMAKE_MACOSX_BUNDLE=NO -DWEBP_ENABLE_SIMD=ON -DWEBP_BUILD_ANIM_UTILS=OFF -DWEBP_BUILD_CWEBP=OFF -DWEBP_BUILD_DWEBP=OFF -DWEBP_BUILD_GIF2WEBP=OFF -DWEBP_BUILD_IMG2WEBP=OFF -DWEBP_BUILD_VWEBP=OFF -DWEBP_BUILD_WEBPINFO=OFF -DWEBP_BUILD_LIBWEBPMUX=OFF -DWEBP_BUILD_WEBPMUX=OFF -DWEBP_BUILD_EXTRAS=OFF -DWEBP_NEAR_LOSSLESS=OFF" ;;
+    soundtouch) CMAKE_FLAGS="-DSOUNDSTRETCH=0" ;;
+    uavs3d)     CMAKE_FLAGS="-DCOMPILE_10BIT=1" ;;
+    opus)       BUILD_SYSTEM=cmake ;;  # 官方走 cmake，meson 默认选项会编 docs/tests
+    ass)        MESON_FLAGS="-Dtest=disabled -Dprofile=disabled -Dfontconfig=disabled -Dcoretext=enabled -Dasm=disabled -Dlibunibreak=enabled" ;;
+    bluray)     MESON_FLAGS="-Denable_docs=false -Denable_tools=false -Denable_devtools=false -Denable_examples=false -Dbdj_jar=disabled -Dfontconfig=disabled -Dfreetype=disabled -Dlibxml2=enabled --wrap-mode=nofallback" ;;
+    harfbuzz)   MESON_FLAGS="-Ddocs=disabled -Dcairo=disabled -Dchafa=disabled -Dtests=disabled -Dfreetype=enabled" ;;
+    freetype)   MESON_FLAGS="-Dpng=disabled -Dharfbuzz=disabled" ;;
+    fribidi)    MESON_FLAGS="-Ddocs=false -Dbin=false -Dtests=false" ;;
+esac
 # 应用 patches/<lib>-<version> 或 PATCH_DIR（与 mac 流程一致的目录约定）
 PATCHES="${PATCH_DIR:-}"
 if [[ -n "$PATCHES" && ! -d "$ROOT_DIR/$PATCHES" && -d "$ROOT_DIR/configs/libs/$PATCHES" ]]; then
@@ -134,7 +154,34 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     local build_dir="$SRC_DIR/build-cross-$PLAT-$arch"
     rm -rf "$build_dir"; mkdir -p "$build_dir"
 
-    if [[ -f "$SRC_DIR/meson.build" ]]; then
+    # 依赖 pkg-config 注入（所有构建系统）：只看预编译依赖目录，
+    # simulator 用 universal-simulator，device/macos 用 universal。
+    local uni_dir=universal
+    [[ "$target_os" == *simulator* ]] && uni_dir=universal-simulator
+    local pc_dirs=() dep_prefixes=()
+    for d in "$ROOT_DIR/build/product/$PLAT/$uni_dir"/*/lib/pkgconfig; do
+        [[ -d "$d" ]] && pc_dirs+=("$d")
+    done
+    for d in "$ROOT_DIR/build/product/$PLAT/$uni_dir"/*/; do
+        [[ -d "$d" ]] && dep_prefixes+=("${d%/}")
+    done
+    if [[ ${#pc_dirs[@]} -gt 0 ]]; then
+        export PKG_CONFIG_LIBDIR=$(IFS=:; echo "${pc_dirs[*]}")
+        export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
+        export CMAKE_PREFIX_PATH=$(IFS=:; echo "${dep_prefixes[*]}")
+        echo "pkg-config libdir: $PKG_CONFIG_LIBDIR"
+    fi
+
+    # autotools 源码无 configure 时生成（dvdread/dvdnav/unibreak/lcms2）
+    if [[ ! -x "$SRC_DIR/configure" && ! -f "$SRC_DIR/meson.build" && ! -f "$SRC_DIR/CMakeLists.txt" ]]; then
+        if [[ -x "$SRC_DIR/autogen.sh" ]]; then
+            ( cd "$SRC_DIR" && ./autogen.sh ) || ( cd "$SRC_DIR" && autoreconf -if )
+        elif [[ -f "$SRC_DIR/configure.ac" || -f "$SRC_DIR/configure.in" ]]; then
+            ( cd "$SRC_DIR" && autoreconf -if )
+        fi
+    fi
+
+    if [[ "$BUILD_SYSTEM" != cmake && -f "$SRC_DIR/meson.build" ]]; then
         local cpu_family=aarch64 cpu=arm64
         [[ "$arch" == x86_64 ]] && { cpu_family=x86_64; cpu=x86_64; }
         cat > "$build_dir/cross.txt" <<EOF
