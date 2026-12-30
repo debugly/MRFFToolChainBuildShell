@@ -108,6 +108,21 @@ fi
 ( cd "$ROOT_DIR" && zsh .github/workflows/install-dependencies.sh "$LIB" "$PLAT" ) \
     || { echo "ERROR: install-dependencies failed for $LIB $PLAT" >&2; exit 1; }
 
+# ffmpeg Apple 标准依赖含 webp（install-dependencies 里单独第二次调用安装）。
+# CI 曾出现 webp 未进 auto-detect 的情况：显式校验其 .pc 已落地，缺失则
+# 直接补装一次，仍缺失就报错退出，不再静默产出无 webp 的包。
+if [[ "$LIB" == ffmpeg* || "$LIB" == ijkffmpeg ]]; then
+    webp_pc="$ROOT_DIR/build/product/$PLAT/universal/webp/lib/pkgconfig/libwebp.pc"
+    if [[ ! -f "$webp_pc" ]]; then
+        echo "webp pc missing after install-dependencies, installing webp directly"
+        ( cd "$ROOT_DIR" && bash ./main.sh install -l webp -p "$PLAT" ) \
+            || { echo "ERROR: direct webp install failed for $PLAT" >&2; exit 1; }
+    fi
+    [[ -f "$webp_pc" ]] \
+        || { echo "ERROR: libwebp.pc still missing: $webp_pc" >&2; exit 1; }
+    echo "libwebp pc present: $webp_pc"
+fi
+
 build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     local arch="$1" sdkroot="$2" target_os="$3" prefix="$4"
     local triple="${arch}-apple-${target_os}"
@@ -153,7 +168,8 @@ EOF
             # ffconfig（module-full + auto-detect-third-libs）拼参数。
             # pkg-config 只看预编译依赖的 .pc 目录（simulator 用
             # universal-simulator，device/macos 用 universal），
-            # PKG_CONFIG_PATH 置空隔离 host 库，auto-detect 据此启用第三方库。
+            # PKG_CONFIG_PATH/LIBDIR 都只指向预编译依赖目录（LIBDIR 替换
+            # 默认搜索路径隔离 host 库），auto-detect 据此启用第三方库。
             local uni_dir=universal
             [[ "$target_os" == *simulator* ]] && uni_dir=universal-simulator
             local pc_dirs=()
@@ -170,7 +186,10 @@ EOF
                        MR_BUILD_PREFIX="$prefix" MR_BUILD_SOURCE="$SRC_DIR" \
                        MR_CC="$CLANG -target $triple" \
                        MR_DEFAULT_CFLAGS="-isysroot $sdkroot -Os" \
-                       PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$pc_libdir"
+                       PKG_CONFIG_PATH="$pc_libdir" PKG_CONFIG_LIBDIR="$pc_libdir"
+                # 探针：auto-detect 前先确认关键依赖可被 pkg-config 找到，
+                # 找不到时打印错误详情，便于定位（不中断，auto-detect 仍会跑）。
+                echo "pkg-config probe (libwebp): $(pkg-config --modversion libwebp 2>&1 || pkg-config --print-errors --libs libwebp 2>&1)"
                 # ffconfig 脚本按无 set -u 编写（直接引用未定义变量）
                 set +u
                 # shellcheck disable=SC1091
