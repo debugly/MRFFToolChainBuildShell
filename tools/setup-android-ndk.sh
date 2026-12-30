@@ -7,9 +7,9 @@
 set -euo pipefail
 
 NDK_VERSION="r27c"
-ASSET="android-ndk-r27c-linux-slim.tar.xz"
+ASSET="android-ndk-r27c-linux-x64.tar.xz"
 SHA256="3370c0c1a972ed2d6151b0b8b3b85d9b75d08c84b806ddf17f15c3bed4d0f340"
-URL="${ANDROID_NDK_SLIM_URL:-https://github.com/debugly/MRFFToolChainBuildShell/releases/download/android-ndk-r27c/$ASSET}"
+URL="${ANDROID_NDK_SLIM_URL:-https://github.com/debugly/MRFFToolChainBuildShell/releases/download/mrcross-toolchain/$ASSET}"
 DEST="${1:-${RUNNER_TEMP:-/tmp}/android-ndk}"
 NDK_HOME="$DEST/android-ndk-$NDK_VERSION"
 

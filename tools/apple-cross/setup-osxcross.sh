@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # 在 Linux runner 上准备 osxcross 工具链 + 指定平台的 Apple SDK。
 #
-# 工具链与 SDK 都以 release asset 形式托管（release: osxcross-toolchain）：
+# 工具链与 SDK 都以 release asset 形式托管（release: mrcross-toolchain，
+# 三平台工具链汇总 release；旧 release osxcross-toolchain 保留不删）：
 #   - 纯工具链包 osxcross-toolchain-ubuntu24.04-x86_64.tar.xz（osxcross
-#     wrapper + toolchain.cmake，不含任何 SDK，约 177KB；旧包
-#     osxcross-macosx26.1-ubuntu24.04-x86_64.tar.xz 含社区 SDK，保留不删，
-#     可用 OSCROSS_URL/OSCROSS_SHA256 切回）
-#   - 平台 SDK（Xcode 16.2 抽取，已删 .a/.dylib/man，只留头文件/.tbd）：
-#       macos -> sdk-macos-15.2.tar.xz  (MacOSX.sdk)
-#       ios   -> sdk-ios-18.2.tar.xz    (iPhoneOS.sdk + iPhoneSimulator.sdk)
-#       tvos  -> sdk-tvos-18.2.tar.xz   (AppleTVOS.sdk + AppleTVSimulator.sdk)
-# 每个 job 只下载自己平台的 SDK。
+#     wrapper + toolchain.cmake，不含任何 SDK，约 177KB）
+#   - 平台 SDK（已删 .a/.dylib/man，只留头文件/.tbd），两套版本可选：
+#       默认（Xcode 16.2 抽取）: macos-sdk-15.2 / ios-sdk-18.2 / tvos-sdk-18.2
+#       27.2:                    macos-sdk-27.2 / ios-sdk-27.2 / tvos-sdk-27.2
+#     macos 包内 MacOSX.sdk；ios 包内 iPhoneOS+iPhoneSimulator；
+#     tvos 包内 AppleTVOS+AppleTVSimulator。每个 job 只下自己平台的。
 #
-# 用法: setup-osxcross.sh [ios|macos|tvos] [目标目录]
+# 用法: setup-osxcross.sh [ios|macos|tvos] [15.2/18.2|27.2] [目标目录]
 #       （不带平台参数时只装工具链，兼容旧调用；平台也可由
-#         APPLE_CROSS_PLATFORM 环境变量指定）
+#         APPLE_CROSS_PLATFORM、SDK 版本也可由 APPLE_SDK_VERSION 指定）
 # 环境变量:
 #   OSCROSS_URL       工具链 asset 下载地址
 #   OSCROSS_SHA256    工具链 asset 的 sha256
@@ -26,16 +25,22 @@
 set -euo pipefail
 
 PLATFORM="${APPLE_CROSS_PLATFORM:-}"
+SDK_VERSION="${APPLE_SDK_VERSION:-15.2/18.2}"
 DEST=""
 for arg in "$@"; do
     case "$arg" in
         ios|macos|tvos) PLATFORM="$arg" ;;
+        15.2/18.2|27.2) SDK_VERSION="$arg" ;;
         *) DEST="$arg" ;;
     esac
 done
+case "$SDK_VERSION" in
+    15.2/18.2|27.2) ;;
+    *) echo "ERROR: unsupported APPLE_SDK_VERSION '$SDK_VERSION' (expect 15.2/18.2 or 27.2)" >&2; exit 1 ;;
+esac
 DEST="${DEST:-${RUNNER_TEMP:-/tmp}/osxcross}"
 
-RELEASE_BASE="https://github.com/debugly/MRFFToolChainBuildShell/releases/download/osxcross-toolchain"
+RELEASE_BASE="https://github.com/debugly/MRFFToolChainBuildShell/releases/download/mrcross-toolchain"
 OSCROSS_URL="${OSCROSS_URL:-$RELEASE_BASE/osxcross-toolchain-ubuntu24.04-x86_64.tar.xz}"
 OSCROSS_SHA256="${OSCROSS_SHA256:-e21e413a392ce639e0bf8f649313a2e5c205e1aaa0be2d43961674a90e7bb91d}"
 SDK_BASE_URL="${SDK_BASE_URL:-$RELEASE_BASE}"
@@ -70,23 +75,31 @@ export PATH="$DEST/bin:$PATH"
 SDK_DIR="${APPLE_CROSS_SDK_DIR:-$DEST/sdks}"
 mkdir -p "$SDK_DIR"
 
-sdk_spec() { # $1=platform -> "文件名 sha256 校验用.sdk目录"
-    case "$1" in
-        macos) echo "sdk-macos-15.2.tar.xz 34ce418847cdd139de05834bed82ace903fd561affc3f781697b9bf8615c7f5a MacOSX.sdk" ;;
-        ios)   echo "sdk-ios-18.2.tar.xz 49e70314a56772444ec0b603e8d2353888ee051402f4a99504c371314739c547 iPhoneOS.sdk" ;;
-        tvos)  echo "sdk-tvos-18.2.tar.xz ea8cb2699b75e5b2ceee2c0f633a905a96141773fcf52020ac88ff86977f72fa AppleTVOS.sdk" ;;
+sdk_spec() { # $1=platform $2=sdk_version -> "文件名 sha256 校验用.sdk目录"
+    case "$2:$1" in
+        15.2/18.2:macos) echo "macos-sdk-15.2.tar.xz 34ce418847cdd139de05834bed82ace903fd561affc3f781697b9bf8615c7f5a MacOSX.sdk" ;;
+        15.2/18.2:ios)   echo "ios-sdk-18.2.tar.xz 49e70314a56772444ec0b603e8d2353888ee051402f4a99504c371314739c547 iPhoneOS.sdk" ;;
+        15.2/18.2:tvos)  echo "tvos-sdk-18.2.tar.xz ea8cb2699b75e5b2ceee2c0f633a905a96141773fcf52020ac88ff86977f72fa AppleTVOS.sdk" ;;
+        27.2:macos) echo "macos-sdk-27.2.tar.xz 8e1fb68b4cf933b0b8f80146f936a7ef2f43cb5c2b9a40275a8bfbaea2acb98b MacOSX.sdk" ;;
+        27.2:ios)   echo "ios-sdk-27.2.tar.xz 6cfea112cb72ef669a805cee14aa7d53073e80ecaa90d0115076be2b7e7b8e4f iPhoneOS.sdk" ;;
+        27.2:tvos)  echo "tvos-sdk-27.2.tar.xz 20aa533b051fac19a86d4e8ae7c6f9351eb23e3f6956046bc640f45de8ce5cd5 AppleTVOS.sdk" ;;
     esac
 }
 
 if [[ -n "$PLATFORM" ]]; then
-    read -r sdk_file sdk_sha sdk_probe <<<"$(sdk_spec "$PLATFORM")"
+    read -r sdk_file sdk_sha sdk_probe <<<"$(sdk_spec "$PLATFORM" "$SDK_VERSION")"
     upper=$(echo "$PLATFORM" | tr '[:lower:]' '[:upper:]')
     url_var="${upper}_SDK_URL"; sha_var="${upper}_SDK_SHA256"; tar_var="${upper}_SDK_TARBALL"
     sdk_url="${!url_var:-$SDK_BASE_URL/$sdk_file}"
     sdk_sha="${!sha_var:-$sdk_sha}"
-    if [[ -d "$SDK_DIR/$sdk_probe/usr/include" ]]; then
-        echo "$PLATFORM SDK already present at $SDK_DIR/$sdk_probe"
+    marker="$SDK_DIR/.sdk-version-$PLATFORM"
+    if [[ -d "$SDK_DIR/$sdk_probe/usr/include" && "$(cat "$marker" 2>/dev/null)" == "$SDK_VERSION" ]]; then
+        echo "$PLATFORM SDK $SDK_VERSION already present at $SDK_DIR/$sdk_probe"
     else
+        if [[ -d "$SDK_DIR/$sdk_probe" ]]; then
+            echo "removing previous $PLATFORM SDK (want $SDK_VERSION)"
+            rm -rf "$SDK_DIR"/*.sdk
+        fi
         sdk_tarball="${!tar_var:-$SDK_DIR/$sdk_file}"
         if [[ -z "${!tar_var:-}" ]]; then
             echo "downloading $PLATFORM SDK: $sdk_url"
@@ -98,6 +111,7 @@ if [[ -n "$PLATFORM" ]]; then
         tar -xJf "$sdk_tarball" -C "$SDK_DIR" 2>/dev/null
         [[ -d "$SDK_DIR/$sdk_probe/usr/include" ]] || {
             echo "ERROR: $sdk_probe not found after extracting $sdk_file" >&2; exit 1; }
+        echo "$SDK_VERSION" > "$marker"
     fi
     # 链接到 osxcross wrapper 期望的 $DEST/SDK/ 位置（wrapper 按相对路径找 SDK）
     mkdir -p "$DEST/SDK"
@@ -120,5 +134,5 @@ if [[ -n "${GITHUB_PATH:-}" ]]; then
 fi
 
 ls "$DEST"/bin/*-apple-darwin*-clang
-echo "osxcross ready: $DEST (platform: ${PLATFORM:-none}, SDK dir: $SDK_DIR)"
+echo "osxcross ready: $DEST (platform: ${PLATFORM:-none}, SDK version: $SDK_VERSION, SDK dir: $SDK_DIR)"
 ls "$SDK_DIR" 2>/dev/null || true
