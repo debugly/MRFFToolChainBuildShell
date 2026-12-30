@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 import posixpath
 import shutil
 import stat
+import tarfile
 import zipfile
 import subprocess
 import argparse
@@ -77,7 +78,64 @@ def load_manifest(path):
     return data
 
 
+def extract_tar_xz(archive, destination):
+    """Validate the complete tar.xz before extracting (slim linux SDK asset).
+
+    Same safety rules as the ZIP path: members must live under native/,
+    no traversal, symlinks must resolve inside native/.
+    """
+    destination = Path(destination)
+    with tarfile.open(archive, 'r:xz') as source:
+        members = source.getmembers()
+        if not members:
+            raise ValueError('Archive must contain native/ at the top level')
+        seen = set()
+        for info in members:
+            name = info.name
+            path = PurePosixPath(name)
+            if ('\x00' in name or '\\' in name or path.is_absolute()
+                    or '..' in path.parts or not path.parts or path.parts[0] != 'native'):
+                raise ValueError(f'Unsafe archive path: {name!r}')
+            canonical = str(path)
+            if canonical in seen:
+                raise ValueError(f'Duplicate archive path: {name!r}')
+            seen.add(canonical)
+            if not (info.isfile() or info.isdir() or info.issym()):
+                raise ValueError(f'Unsupported archive member: {name!r}')
+            if info.issym():
+                target = info.linkname
+                normalized = posixpath.normpath(posixpath.join(str(path.parent), target))
+                if (not target or target.startswith('/') or '\\' in target
+                        or '\x00' in target or not normalized.startswith('native/')):
+                    raise ValueError(f'Unsafe archive symlink: {name!r} -> {target!r}')
+        destination.mkdir(parents=True, exist_ok=False)
+        for info in members:
+            target = destination / info.name
+            if info.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif info.issym():
+                target.parent.mkdir(parents=True, exist_ok=True)
+                os.symlink(info.linkname, target)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with source.extractfile(info) as src, target.open('xb') as dst:
+                    shutil.copyfileobj(src, dst)
+                target.chmod(info.mode & 0o777 or 0o644)
+        native = destination / 'native'
+        for info in members:
+            if info.issym():
+                try:
+                    resolved = (destination / info.name).resolve()
+                except RuntimeError as error:
+                    raise ValueError(f'Archive symlink loop: {info.name}') from error
+                if not resolved.is_relative_to(native.resolve()):
+                    raise ValueError(f'Escaping archive symlink: {info.name}')
+        return native
+
+
 def extract_archive(archive, destination):
+    if str(archive).endswith(('.tar.xz', '.txz')):
+        return extract_tar_xz(archive, destination)
     """Validate the complete ZIP before extracting into a new private directory.
 
     ZIP symlinks are restored, but may not be ancestors of other members. This
@@ -189,7 +247,7 @@ def main(argv=None):
     parser.add_argument('--manifest', type=Path,
                         default=Path(__file__).resolve().parents[2] / 'configs/ohos-sdk.json')
     parser.add_argument('--work-dir', type=Path, help='Parent of a new private SDK directory')
-    parser.add_argument('--archive', type=Path, help='Use a local ZIP (SHA256 is still required)')
+    parser.add_argument('--archive', type=Path, help='Use a local ZIP/tar.xz (SHA256 is still required)')
     parser.add_argument('--env-file', type=Path, help='GITHUB_ENV output file')
     args = parser.parse_args(argv)
     host = select_host()
@@ -212,8 +270,8 @@ def main(argv=None):
           f'for {host} in {work}', flush=True)
     archive = args.archive
     if archive is None:
-        archive = work / 'native.zip'
         entry = manifest['hosts'][host]
+        archive = work / ('native.tar.xz' if entry['url'].endswith('.tar.xz') else 'native.zip')
         member = entry.get('source_member') if entry['url'].endswith('.tar.gz') else None
         download_archive(entry['url'], archive, member)
     verify_checksum(archive, manifest['hosts'][host]['sha256'])
@@ -228,6 +286,6 @@ def main(argv=None):
 if __name__ == '__main__':
     try:
         sys.exit(main())
-    except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile) as error:
+    except (OSError, ValueError, subprocess.CalledProcessError, zipfile.BadZipFile, tarfile.TarError) as error:
         print(f'OHOS SDK setup failed: {error}', file=sys.stderr)
         sys.exit(1)
