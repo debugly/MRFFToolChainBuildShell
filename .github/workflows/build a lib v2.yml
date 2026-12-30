@@ -8,9 +8,11 @@
 # - android/ohos 固定 ubuntu 并行；publish 在 ubuntu 汇总发 release。
 # - platform 单选时只跑对应 job + publish。
 #
-# SDK：纯工具链包不含 SDK，setup-osxcross.sh <平台> 按平台从 release
-# osxcross-toolchain 下载对应 SDK tar（macos 15.2 / ios、tvos 18.2，
-# Xcode 16.2 抽取），每个 job 只下自己平台的。
+# SDK：纯工具链包不含 SDK，setup-osxcross.sh <平台> <版本> 按平台从
+# release mrcross-toolchain 下载对应 SDK tar，每个 job 只下自己平台的。
+# apple_sdk 选 SDK 版本（仅 linux-cross 生效，mac 串行用 runner 自带
+# Xcode）：默认 15.2/18.2（macos 15.2 / ios、tvos 18.2），可选 27.2
+# （三平台均为 27.2）。
 
 name: build a lib v2
 
@@ -81,6 +83,14 @@ on:
           - linux-cross
           - '26'
           - 26intel
+      apple_sdk:
+        description: 'apple SDK version for linux-cross (ignored on mac runner)'
+        required: false
+        type: choice
+        default: '15.2/18.2'
+        options:
+          - '15.2/18.2'
+          - '27.2'
       draft:
         description: 'create a draft release with assets and notes; do not update published dependency tags'
         required: false
@@ -163,7 +173,7 @@ jobs:
         clang llvm lld nasm yasm meson ninja-build cmake pkg-config zip
         autoconf automake libtool gettext
     - name: Setup osxcross
-      run: bash tools/apple-cross/setup-osxcross.sh ios
+      run: bash tools/apple-cross/setup-osxcross.sh ios ${{ inputs.apple_sdk }}
     - name: Compile (linux-cross)
       run: bash tools/apple-cross/compile.sh ${{ inputs.lib }} ios
     - name: Upload dist
@@ -190,7 +200,7 @@ jobs:
         clang llvm lld nasm yasm meson ninja-build cmake pkg-config zip
         autoconf automake libtool gettext
     - name: Setup osxcross
-      run: bash tools/apple-cross/setup-osxcross.sh macos
+      run: bash tools/apple-cross/setup-osxcross.sh macos ${{ inputs.apple_sdk }}
     - name: Compile (linux-cross)
       run: bash tools/apple-cross/compile.sh ${{ inputs.lib }} macos
     - name: Upload dist
@@ -217,7 +227,7 @@ jobs:
         clang llvm lld nasm yasm meson ninja-build cmake pkg-config zip
         autoconf automake libtool gettext
     - name: Setup osxcross
-      run: bash tools/apple-cross/setup-osxcross.sh tvos
+      run: bash tools/apple-cross/setup-osxcross.sh tvos ${{ inputs.apple_sdk }}
     - name: Compile (linux-cross)
       run: bash tools/apple-cross/compile.sh ${{ inputs.lib }} tvos
     - name: Upload dist
