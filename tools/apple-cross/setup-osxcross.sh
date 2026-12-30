@@ -121,7 +121,7 @@ if [[ -n "$PLATFORM" ]]; then
     if grep -rlq --include='*.tbd' 'arm64e\.x1' "$SDK_DIR" 2>/dev/null; then
         echo "patching .tbd files: removing arm64e.x1 targets for older ld64.lld"
         grep -rlZ --include='*.tbd' 'arm64e\.x1' "$SDK_DIR" | python3 -c '
-import re, sys
+import os, re, stat, sys
 pat1 = re.compile(r",\s*arm64e\.x1-[a-z]+")
 pat2 = re.compile(r"arm64e\.x1-[a-z]+,\s*")
 pat3 = re.compile(r"arm64e\.x1-[a-z]+")
@@ -131,6 +131,8 @@ for raw in paths:
     with open(path, "rb") as fh:
         text = fh.read().decode("utf-8", "surrogateescape")
     text = pat3.sub("", pat2.sub("", pat1.sub("", text)))
+    # SDK 包内 .tbd 多为只读权限（444），回写前先加 owner 写权限
+    os.chmod(path, os.stat(path).st_mode | stat.S_IWUSR)
     with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
         fh.write(text)
 print(f"patched {len(paths)} .tbd files")
