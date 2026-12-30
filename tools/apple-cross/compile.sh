@@ -101,7 +101,7 @@ case "$LIB" in
     opus)       BUILD_SYSTEM=cmake ;;  # 官方走 cmake，meson 默认选项会编 docs/tests
     ass)        MESON_FLAGS="-Dtest=disabled -Dprofile=disabled -Dfontconfig=disabled -Dcoretext=enabled -Dasm=disabled -Dlibunibreak=enabled" ;;
     bluray)     MESON_FLAGS="-Denable_docs=false -Denable_tools=false -Denable_devtools=false -Denable_examples=false -Dbdj_jar=disabled -Dfontconfig=disabled -Dfreetype=disabled -Dlibxml2=enabled --wrap-mode=nofallback" ;;
-    harfbuzz)   MESON_FLAGS="-Ddocs=disabled -Dcairo=disabled -Dchafa=disabled -Dtests=disabled -Dfreetype=enabled" ;;
+    harfbuzz)   MESON_FLAGS="-Ddocs=disabled -Dcairo=disabled -Dchafa=disabled -Dtests=disabled -Dfreetype=enabled -Dgpu=disabled" ;;
     freetype)   MESON_FLAGS="-Dpng=disabled -Dharfbuzz=disabled" ;;
     fribidi)    MESON_FLAGS="-Ddocs=false -Dbin=false -Dtests=false" ;;
     openssl|openssl3) BUILD_SYSTEM=openssl ;;
@@ -110,10 +110,10 @@ case "$LIB" in
                 CMAKE_FLAGS="-DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DENABLE_LIBNUMA=OFF" ;;
     shaderc)    CMAKE_FLAGS="-DSHADERC_SKIP_TESTS=ON -DCMAKE_MACOSX_BUNDLE=OFF" ;;
     placebo)    MESON_FLAGS="-Dvulkan=enabled -Dshaderc=enabled -Dglslang=disabled -Dopengl=disabled -Dd3d11=disabled -Dlcms=enabled -Dtests=false -Dbench=false -Ddemos=false -Dxxhash=disabled" ;;
-    fontconfig) MESON_FLAGS="-Ddoc=disabled -Dtests=disabled -Dtools=disabled -Dcache-build=disabled -Dnls=disabled -Dxml-backend=libxml2 -Dfontations=disabled" ;;
+    fontconfig) MESON_FLAGS="-Ddoc=disabled -Dtests=disabled -Dtools=disabled -Dcache-build=disabled -Dnls=disabled -Dxml-backend=libxml2 -Dfontations=disabled --wrap-mode=nofallback" ;;
     dvdread)    MESON_FLAGS="-Dlibdvdcss=disabled -Denable_docs=false" ;;
     dvdnav)     CONFIGURE_FLAGS="--disable-dependency-tracking --disable-silent-rules --disable-apidoc" ;;
-    lcms2)      MESON_FLAGS="-Dtests=disabled -Djpeg=disabled -Dtiff=disabled -Dutils=false" ;;
+    lcms2)      MESON_FLAGS="-Dtests=disabled -Djpeg=disabled -Dtiff=disabled -Dutils=false -Dversionedlibs=false" ;;
 esac
 # 应用 patches/<lib>-<version> 或 PATCH_DIR（与 mac 流程一致的目录约定）
 PATCHES="${PATCH_DIR:-}"
@@ -175,7 +175,7 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     local arch="$1" sdkroot="$2" target_os="$3" prefix="$4"
     local triple="${arch}-apple-${target_os}"
     export CC="$CLANG -target $triple" CXX="$CXX_BIN -target $triple" \
-           AR="llvm-ar" RANLIB="llvm-ranlib" STRIP="llvm-strip" SDKROOT="$sdkroot"
+           AR="llvm-ar" RANLIB="llvm-ranlib" STRIP="llvm-strip" LD="ld64.lld" NM="llvm-nm" OBJDUMP="llvm-objdump" SDKROOT="$sdkroot"
     export CFLAGS="-target $triple -isysroot $sdkroot -Os"
     export CXXFLAGS="$CFLAGS"
     export LDFLAGS="-target $triple -isysroot $sdkroot -fuse-ld=lld"
@@ -206,6 +206,7 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     for d in "$ROOT_DIR/build/product/$PLAT/$uni_dir"/*/; do
         [[ -d "$d" ]] && dep_prefixes+=("${d%/}")
     done
+    if [[ ${#pc_dirs[@]} -eq 0 ]]; then mkdir -p "$build_dir/empty-pc"; pc_dirs=("$build_dir/empty-pc"); fi
     if [[ ${#pc_dirs[@]} -gt 0 ]]; then
         export PKG_CONFIG_LIBDIR=$(IFS=:; echo "${pc_dirs[*]}")
         export PKG_CONFIG_PATH="$PKG_CONFIG_LIBDIR"
@@ -366,13 +367,13 @@ EOF
             -DCMAKE_C_COMPILER_TARGET="$triple" -DCMAKE_CXX_COMPILER_TARGET="$triple" \
             -DCMAKE_INSTALL_PREFIX="$prefix" -DBUILD_SHARED_LIBS=OFF \
             ${CMAKE_FLAGS:-}
-        cmake --build "$build_dir" -j"$(nproc)"
+        if [[ "$LIB" == uavs3d ]]; then cmake --build "$build_dir" -j"$(nproc)" --target uavs3d; else cmake --build "$build_dir" -j"$(nproc)"; fi
         cmake --install "$build_dir"
         # 官方 post-install：x265 pc 追加 -lc++，shaderc 删 pc
         if [[ "$LIB" == x265 && -f "$prefix/lib/pkgconfig/x265.pc" ]]; then
             sed -i 's/Libs.private: \(.*\)/Libs.private: \1 -lc++/' "$prefix/lib/pkgconfig/x265.pc"
         fi
-        [[ "$LIB" == shaderc ]] && rm -f "$prefix"/lib/pkgconfig/{SPIRV-Tools-shared,SPIRV-Tools,shaderc,shaderc_static}.pc
+        if [[ "$LIB" == shaderc ]]; then rm -f "$prefix"/lib/pkgconfig/{SPIRV-Tools-shared,SPIRV-Tools,shaderc,shaderc_static}.pc; fi
     else
         echo "ERROR: no meson/configure/cmake build system found for $LIB" >&2
         exit 1
@@ -473,6 +474,7 @@ make_universal() { # $1=输出目录名 $2=sdkroot $3=target_os $4..=archs
             echo "packaging dependency: $dep_name"
         done
     fi
+    rm -f "$DIST_DIR/${LIB}-${PLAT}-${out_name}-${VERSION}.zip"
     ( cd "$PRODUCT/$out_name" && zip -ryq "$DIST_DIR/${LIB}-${PLAT}-${out_name}-${VERSION}.zip" ./* )
     echo "packaged $DIST_DIR/${LIB}-${PLAT}-${out_name}-${VERSION}.zip"
 }
