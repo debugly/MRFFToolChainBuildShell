@@ -113,6 +113,29 @@ if [[ -n "$PLATFORM" ]]; then
             echo "ERROR: $sdk_probe not found after extracting $sdk_file" >&2; exit 1; }
         echo "$SDK_VERSION" > "$marker"
     fi
+    # 27.2 SDK 的 .tbd targets 含 arm64e.x1-* 架构，旧 ld64.lld
+    # （CI apt 的 clang/lld 18）不认识，链接时报 malformed file /
+    # unknown architecture。剥掉该 token 即可：没有只含 x1 的 targets
+    # 列表，arm64e 条目保留，符号不受影响。幂等：已补丁（或旧版 SDK
+    # 无此 token）时 grep 无命中直接跳过。
+    if grep -rlq --include='*.tbd' 'arm64e\.x1' "$SDK_DIR" 2>/dev/null; then
+        echo "patching .tbd files: removing arm64e.x1 targets for older ld64.lld"
+        grep -rlZ --include='*.tbd' 'arm64e\.x1' "$SDK_DIR" | python3 -c '
+import re, sys
+pat1 = re.compile(r",\s*arm64e\.x1-[a-z]+")
+pat2 = re.compile(r"arm64e\.x1-[a-z]+,\s*")
+pat3 = re.compile(r"arm64e\.x1-[a-z]+")
+paths = [p for p in sys.stdin.buffer.read().split(b"\0") if p]
+for raw in paths:
+    path = raw.decode()
+    with open(path, "rb") as fh:
+        text = fh.read().decode("utf-8", "surrogateescape")
+    text = pat3.sub("", pat2.sub("", pat1.sub("", text)))
+    with open(path, "w", encoding="utf-8", errors="surrogateescape") as fh:
+        fh.write(text)
+print(f"patched {len(paths)} .tbd files")
+'
+    fi
     # 链接到 osxcross wrapper 期望的 $DEST/SDK/ 位置（wrapper 按相对路径找 SDK）
     mkdir -p "$DEST/SDK"
     for sdk in "$SDK_DIR"/*.sdk; do
