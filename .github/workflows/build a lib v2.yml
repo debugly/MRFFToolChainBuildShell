@@ -11,8 +11,8 @@
 # SDK：纯工具链包不含 SDK，setup-osxcross.sh <平台> <版本> 按平台从
 # release mrcross-toolchain 下载对应 SDK tar，每个 job 只下自己平台的。
 # apple_sdk 选 SDK 版本（仅 linux-cross 生效，mac 串行用 runner 自带
-# Xcode）：默认 15.2/18.2（macos 15.2 / ios、tvos 18.2），可选 27.2
-# （三平台均为 27.2）。
+# Xcode）：默认 26.1（三平台均为 26.1），可选 15.2/18.2
+# （macos 15.2 / ios、tvos 18.2）与 27.2（三平台均为 27.2）。
 
 name: build a lib v2
 
@@ -87,8 +87,9 @@ on:
         description: 'apple SDK version for linux-cross (ignored on mac runner)'
         required: false
         type: choice
-        default: '15.2/18.2'
+        default: '26.1'
         options:
+          - '26.1'
           - '15.2/18.2'
           - '27.2'
       draft:
