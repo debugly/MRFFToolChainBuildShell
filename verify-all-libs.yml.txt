@@ -1,0 +1,47 @@
+name: verify all libs
+
+# 临时 workflow：逐个 dispatch build a lib v2 全平台 draft，验证每个 lib。
+# 用完删除。
+
+on:
+  workflow_dispatch:
+    inputs:
+      libs:
+        description: 'space separated libs, empty = all'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dispatch build a lib v2 per lib
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          LIBS_INPUT: ${{ inputs.libs }}
+        run: |
+          set -u
+          ALL="test ffmpeg8 ffmpeg8-bin ffmpeg7 ffmpeg6 ffmpeg5 ffmpeg4 ijkffmpeg fftutorial ass bluray dav1d dav2d dvdread dvdnav udfread harfbuzz fontconfig freetype fribidi lcms2 placebo moltenvk openssl3 openssl opus shaderc smb2 soundtouch uavs3d x264 x265 unibreak yuv xml2 webp dovi"
+          LIBS="${LIBS_INPUT:-$ALL}"
+          for lib in $LIBS; do
+            if gh workflow run "build a lib v2.yml" \
+              --repo "$GITHUB_REPOSITORY" \
+              --ref ci-parallel \
+              -f lib="$lib" \
+              -f platform=all \
+              -f apple_runner=linux-cross \
+              -f apple_sdk=26.1 \
+              -f draft=true \
+              -f verbose=false; then
+              echo "dispatched: $lib"
+            else
+              echo "FAILED dispatch: $lib"
+            fi
+            sleep 5
+          done
+          echo "done. runs: https://github.com/$GITHUB_REPOSITORY/actions/workflows/build%20a%20lib%20v2.yml"
