@@ -10,8 +10,9 @@
 #   meson      dav1d/dav2d 等（meson cross file）
 #   configure  ffmpeg 系列等 autotools（CC/CXX/AR 指向 osxcross wrapper）
 #   cmake      其余带 CMakeLists.txt 的（CMAKE_SYSTEM_NAME=Darwin）
-# 外部依赖（opus/openssl 等预编译包）尚未接入 cross 流程，
-# 需要依赖的 lib 会在 configure 阶段明确失败，不会静默产出残缺包。
+# 外部依赖（opus/openssl 等）走与 mac 标准构建相同的预编译包下载流程
+# （install-dependencies.sh），解压到 build/product/<plat>/universal[-simulator]/，
+# ffmpeg 的 pkg-config 只看这些目录，不误用 host 库。
 set -euo pipefail
 
 # git am/apply 在无 identity 的 linux runner 上会报 Committer identity unknown
@@ -95,6 +96,18 @@ fi
 CLANG="$(command -v clang)" CXX_BIN="$(command -v clang++)"
 [[ -n "$CLANG" ]] || { echo "ERROR: clang not found (apt install clang llvm)" >&2; exit 1; }
 
+# ---- 外部依赖预编译包（与 mac 标准构建同一流程）----
+# install-dependencies.sh 按 lib/平台映射下载依赖 zip 并修正 .pc 路径，
+# 无依赖映射的 lib 自动空转。独立子进程跑，避免其变量污染本脚本；
+# 下载失败直接退出，不产出缺依赖的残缺包。
+# 该脚本是 zsh 脚本，linux-cross job 的 apt 清单里没有 zsh，缺失时补装。
+if ! command -v zsh >/dev/null 2>&1; then
+    sudo apt-get update -qq && sudo apt-get install -y -qq zsh \
+        || { echo "ERROR: zsh not found and apt install failed" >&2; exit 1; }
+fi
+( cd "$ROOT_DIR" && zsh .github/workflows/install-dependencies.sh "$LIB" "$PLAT" ) \
+    || { echo "ERROR: install-dependencies failed for $LIB $PLAT" >&2; exit 1; }
+
 build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
     local arch="$1" sdkroot="$2" target_os="$3" prefix="$4"
     local triple="${arch}-apple-${target_os}"
@@ -138,15 +151,26 @@ EOF
         if [[ "$LIB" == ffmpeg* || "$LIB" == ijkffmpeg ]]; then
             # ffmpeg configure 不认 autotools 的 --host；复用 mac 标准构建的
             # ffconfig（module-full + auto-detect-third-libs）拼参数。
-            # 外部依赖预编译包尚未接入 cross：pkg-config 隔离到空目录，
-            # auto-detect 找不到第三方库即自动 disable，不会误用 host 库。
+            # pkg-config 只看预编译依赖的 .pc 目录（simulator 用
+            # universal-simulator，device/macos 用 universal），
+            # PKG_CONFIG_PATH 置空隔离 host 库，auto-detect 据此启用第三方库。
+            local uni_dir=universal
+            [[ "$target_os" == *simulator* ]] && uni_dir=universal-simulator
+            local pc_dirs=()
+            for d in "$ROOT_DIR/build/product/$PLAT/$uni_dir"/*/lib/pkgconfig; do
+                [[ -d "$d" ]] && pc_dirs+=("$d")
+            done
+            local pc_libdir="$prefix/lib/pkgconfig"
+            if [[ ${#pc_dirs[@]} -gt 0 ]]; then
+                pc_libdir=$(IFS=:; echo "${pc_dirs[*]}")
+            fi
             (
                 export MR_PLAT="$PLAT" MR_ARCH="$arch" MR_FF_ARCH="$arch" \
                        MR_TAGET_OS=darwin MR_SYS_ROOT="$sdkroot" MR_FORCE_CROSS=1 \
                        MR_BUILD_PREFIX="$prefix" MR_BUILD_SOURCE="$SRC_DIR" \
                        MR_CC="$CLANG -target $triple" \
                        MR_DEFAULT_CFLAGS="-isysroot $sdkroot -Os" \
-                       PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig"
+                       PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR="$pc_libdir"
                 # ffconfig 脚本按无 set -u 编写（直接引用未定义变量）
                 set +u
                 # shellcheck disable=SC1091
