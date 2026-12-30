@@ -257,6 +257,22 @@ make_universal() { # $1=输出目录名 $2=sdkroot $3=target_os $4..=archs
         fi
     done
     cp -R "$first/lib/pkgconfig" "$out/lib/" 2>/dev/null || true
+    # 官方发布 zip 包含 ffmpeg + 全部外部依赖目录。依赖预编译包由
+    # install-dependencies 解压在 build/product/<plat>/universal[-simulator]/<dep>/，
+    # 打包前拷进产物目录（simulator 对应 universal-simulator）再 zip；
+    # 无依赖的 lib 该目录不存在/为空，自动跳过，不受影响。
+    local deps_dir="$ROOT_DIR/build/product/$PLAT/$out_name"
+    if [[ -d "$deps_dir" ]]; then
+        for dep in "$deps_dir"/*/; do
+            [[ -d "$dep" ]] || continue
+            local dep_name
+            dep_name=$(basename "$dep")
+            [[ "$dep_name" == "$LIB_NAME" ]] && continue
+            rm -rf "$PRODUCT/$out_name/$dep_name"
+            cp -R "$dep" "$PRODUCT/$out_name/$dep_name"
+            echo "packaging dependency: $dep_name"
+        done
+    fi
     ( cd "$PRODUCT/$out_name" && zip -ryq "$DIST_DIR/${LIB}-${PLAT}-${out_name}-${VERSION}.zip" ./* )
     echo "packaged $DIST_DIR/${LIB}-${PLAT}-${out_name}-${VERSION}.zip"
 }
