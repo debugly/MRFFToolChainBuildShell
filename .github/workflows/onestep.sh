@@ -101,7 +101,7 @@ function init_platform
 {
     local plat=$1
     echo "---init $plat src--------------------------------------"
-    ./main.sh init -p $plat -l ${CONFIG_NAME}
+    bash ./main.sh init -p $plat -l ${CONFIG_NAME}
     
     echo "---generate src log--------------------------------------"
     cd build/src/$plat
@@ -116,9 +116,9 @@ function compile_ios_platform
     local log_file="$DIST_DIR/compile-${CONFIG_NAME}-ios.log"
 
     if [[ $VERBOSE ]];then
-        ./main.sh compile -p ios -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
+        bash ./main.sh compile -p ios -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
     else
-        ./main.sh compile -p ios -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
+        bash ./main.sh compile -p ios -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
     fi
          
     cd build/product/ios/universal
@@ -138,9 +138,9 @@ function compile_macos_platform
     local extra_args=""
 
     if [[ $VERBOSE ]];then
-        ./main.sh compile -p macos -c build -l ${CONFIG_NAME} $extra_args 2>&1 | tee -a "$log_file"
+        bash ./main.sh compile -p macos -c build -l ${CONFIG_NAME} $extra_args 2>&1 | tee -a "$log_file"
     else
-        ./main.sh compile -p macos -c build -l ${CONFIG_NAME} $extra_args >> "$log_file" 2>&1
+        bash ./main.sh compile -p macos -c build -l ${CONFIG_NAME} $extra_args >> "$log_file" 2>&1
     fi
 
     # Copy the architecture-specific binaries if they were compiled
@@ -177,9 +177,9 @@ function compile_tvos_platform
     local log_file="$DIST_DIR/compile-${CONFIG_NAME}-tvos.log"
 
     if [[ $VERBOSE ]];then
-        ./main.sh compile -p tvos -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
+        bash ./main.sh compile -p tvos -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
     else
-        ./main.sh compile -p tvos -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
+        bash ./main.sh compile -p tvos -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
     fi     
 
     cd build/product/tvos/universal
@@ -198,9 +198,9 @@ function compile_android_platform
     local log_file="$DIST_DIR/compile-${CONFIG_NAME}-android.log"
     
     if [[ $VERBOSE ]];then
-        ./main.sh compile -p android -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
+        bash ./main.sh compile -p android -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
     else
-        ./main.sh compile -p android -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
+        bash ./main.sh compile -p android -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
     fi
 
     cd build/product/android/universal
@@ -215,9 +215,9 @@ function compile_ohos_platform
     local log_file="$DIST_DIR/compile-${CONFIG_NAME}-ohos.log"
     
     if [[ $VERBOSE ]];then
-        ./main.sh compile -p ohos -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
+        bash ./main.sh compile -p ohos -c build -l ${CONFIG_NAME} 2>&1 | tee -a "$log_file"
     else
-        ./main.sh compile -p ohos -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
+        bash ./main.sh compile -p ohos -c build -l ${CONFIG_NAME} >> "$log_file" 2>&1
     fi
 
     cd build/product/ohos/universal

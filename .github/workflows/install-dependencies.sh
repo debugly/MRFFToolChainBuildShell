@@ -28,7 +28,7 @@ function install_dependencies() {
             printf '%s %s\n' "$platform" "$dependency"
         done
     else
-        ./main.sh install "$@"
+        bash ./main.sh install "$@"
     fi
 }
 
