@@ -44,6 +44,7 @@ cmake -S ${MR_BUILD_SOURCE}                         \
     -DCMAKE_INSTALL_PREFIX=${MR_BUILD_PREFIX}       \
     -DOHOS_ARCH=${MR_OHOS_ABI}                      \
     -DOHOS_STL=c++_shared                           \
+    -DCMAKE_CXX_FLAGS="-I${MR_OHOS_LIBCXX_INCLUDE}" \
     -DCMAKE_TOOLCHAIN_FILE=${MR_OHOS_TOOLCHAIN_FILE} \
     ${CMAKE_OTHER_OPTS}
 

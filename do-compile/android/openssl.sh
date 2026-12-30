@@ -50,7 +50,9 @@ case $_MR_ARCH in
     ;;
 esac
 
-CFG_FLAGS="no-shared no-engine no-apps no-dynamic-engine no-static-engine \
+# no-apps is OpenSSL 3.x only; 1.1.1 Configure rejects it.
+# build_libs + install_dev already skip building/installing apps.
+CFG_FLAGS="no-shared no-engine no-dynamic-engine no-static-engine \
         no-dso no-ui-console no-tests \
         --prefix=$MR_BUILD_PREFIX \
         --openssldir=$MR_BUILD_PREFIX \
@@ -77,13 +79,15 @@ else
     echo "Openssl CFG: $CFG_FLAGS"
     echo "----------------------"
 
-    export C_FLAGS="$C_FLAGS"
-    export CXXFLAG="$C_FLAGS"
+    export CFLAGS="$C_FLAGS"
+    export CXXFLAGS="$C_FLAGS"
     export CC="$MR_TRIPLE_CC"
     export AR="$MR_AR"
     export AS="$MR_AS"
     export RANLIB="$MR_RANLIB"
     export STRIP="$MR_STRIP"
+    # 1.1.1 Configure reads ANDROID_NDK_HOME, 3.x reads ANDROID_NDK_ROOT
+    export ANDROID_NDK_HOME="$MR_ANDROID_NDK_HOME"
     export ANDROID_NDK_ROOT="$MR_ANDROID_NDK_HOME"
 
     ./Configure $CFG_FLAGS

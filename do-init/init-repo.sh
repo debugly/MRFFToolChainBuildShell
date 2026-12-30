@@ -71,7 +71,39 @@ function pull_common() {
             git fetch --all --tags
         fi
     else
-        git clone "$GIT_UPSTREAM" "$GIT_LOCAL_REPO"
+        # 上游偶发 504（如 codeberg 并行 clone soundtouch 时），重试并
+        # 清掉失败留下的残目录。
+        local clone_ok=0 attempt
+        for attempt in 1 2 3; do
+            rm -rf "$GIT_LOCAL_REPO"
+            if git clone "$GIT_UPSTREAM" "$GIT_LOCAL_REPO"; then
+                clone_ok=1; break
+            fi
+            echo "clone $GIT_UPSTREAM failed (attempt $attempt/3), retrying..." >&2
+            sleep $((attempt * 5))
+        done
+        if [[ "$clone_ok" != 1 ]]; then
+            # git 服务持续 504 时（如 codeberg 对 soundtouch），archive
+            # tarball 往往还能下：github/codeberg 都支持 /archive/<ref>.tar.gz。
+            case "$GIT_UPSTREAM:$GIT_COMMIT" in
+                https://github.com/*:*|https://codeberg.org/*:*)
+                    if [[ "$GIT_COMMIT" != */* && "$GIT_COMMIT" != local ]]; then
+                        local archive_url="${GIT_UPSTREAM%.git}/archive/${GIT_COMMIT}.tar.gz"
+                        echo "falling back to archive tarball: $archive_url" >&2
+                        rm -rf "$GIT_LOCAL_REPO"; mkdir -p "$GIT_LOCAL_REPO"
+                        if curl -fL --retry 3 "$archive_url" \
+                            | tar -xz -C "$GIT_LOCAL_REPO" --strip-components=1; then
+                            git -C "$GIT_LOCAL_REPO" init -q
+                            git -C "$GIT_LOCAL_REPO" add -Af  # -f: 同上，被 .gitignore 的已跟踪文件也要入库
+                            git -C "$GIT_LOCAL_REPO" commit -qm "archive $GIT_COMMIT from $GIT_UPSTREAM"
+                            git -C "$GIT_LOCAL_REPO" tag "$GIT_COMMIT"
+                            clone_ok=1
+                        fi
+                    fi
+                    ;;
+            esac
+        fi
+        [[ "$clone_ok" == 1 ]] || { echo "ERROR: clone $GIT_UPSTREAM failed after 3 attempts" >&2; exit 1; }
         cd "$GIT_LOCAL_REPO"
     fi
     

@@ -60,6 +60,22 @@ export         MR_AS=${MR_TOOLCHAIN_ROOT}/bin/clang
 # -D__OHOS__ marks the platform in third-party sources; --target/--sysroot drive clang.
 export MR_DEFAULT_CFLAGS="$MR_INIT_CFLAGS --target=$MR_TRIPLE --sysroot=$MR_SYS_ROOT -D__OHOS__"
 
+# OHOS clang does not add the libc++ include dir to its default search path
+# (unlike the Android NDK clang), so every C++ TU fails with e.g.
+# "fatal error: 'cassert' file not found" unless the build system passes it
+# explicitly. The headers live in the SDK at
+# llvm/include/libcxx-ohos/include/c++/v1 (the OHOS-patched copy whose
+# _LIBCPP_ABI_NAMESPACE is __n1; llvm/include/c++/v1 is the generic __1
+# copy and does not link against the SDK libc++). The slim
+# linux SDK must keep that directory (see configs/ohos-sdk.json slim_note).
+export MR_OHOS_LIBCXX_INCLUDE="$MR_OHOS_NATIVE/llvm/include/libcxx-ohos/include/c++/v1"
+if [[ ! -f "$MR_OHOS_LIBCXX_INCLUDE/cassert" ]]; then
+    echo "WARNING: OHOS libc++ headers not found: $MR_OHOS_LIBCXX_INCLUDE" >&2
+    echo "C++ libs (harfbuzz/soundtouch/x265/...) will fail to compile;" >&2
+    echo "the SDK package is missing llvm/include/libcxx-ohos/include/c++/v1." >&2
+fi
+export MR_DEFAULT_CXXFLAGS="$MR_DEFAULT_CFLAGS -I$MR_OHOS_LIBCXX_INCLUDE"
+
 # ohos/ffmpeg-x86_64
 export MR_BUILD_SOURCE="${MR_SRC_ROOT}/${REPO_DIR}-${_MR_ARCH}"
 # ohos/fftutorial-x86_64
@@ -92,7 +108,7 @@ pkg-config = 'pkg-config'
 [properties]
 c_args = ['--target=${MR_TRIPLE}', '--sysroot=${MR_SYS_ROOT}']
 c_link_args = ['--target=${MR_TRIPLE}', '--sysroot=${MR_SYS_ROOT}', '-fuse-ld=lld']
-cpp_args = ['--target=${MR_TRIPLE}', '--sysroot=${MR_SYS_ROOT}']
+cpp_args = ['--target=${MR_TRIPLE}', '--sysroot=${MR_SYS_ROOT}', '-I${MR_OHOS_LIBCXX_INCLUDE}']
 cpp_link_args = ['--target=${MR_TRIPLE}', '--sysroot=${MR_SYS_ROOT}', '-fuse-ld=lld']
 needs_exe_wrapper = true
 

@@ -24,7 +24,7 @@
 
 export LIB_NAME='dvdread'
 export LIPO_LIBS="libdvdread"
-export LIB_DEPENDS_BIN="automake autoconf libtool"
+export LIB_DEPENDS_BIN="meson ninja"
 export REPO_DIR=dvdread
 export GIT_LOCAL_REPO=extra/$REPO_DIR
 export GIT_COMMIT=7.1.1

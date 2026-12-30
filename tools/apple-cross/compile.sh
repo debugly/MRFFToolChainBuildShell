@@ -81,8 +81,39 @@ VERSION="$GIT_REPO_VERSION"
 SRC_DIR="$ROOT_DIR/build/src/${PLAT}-cross/${REPO_DIR:-$LIB}"
 if [[ ! -d "$SRC_DIR/.git" ]]; then
     mkdir -p "$(dirname "$SRC_DIR")"
-    git clone --depth 1 --branch "$GIT_COMMIT" "$GIT_UPSTREAM" "$SRC_DIR" \
-        || git clone "$GIT_UPSTREAM" "$SRC_DIR"
+    # 上游偶发 504（如 codeberg 并行 clone soundtouch 时），重试并清掉
+    # 失败留下的残目录，否则第二次 clone 会因目录非空直接失败。
+    clone_ok=0
+    for attempt in 1 2 3; do
+        rm -rf "$SRC_DIR"
+        if git clone --depth 1 --branch "$GIT_COMMIT" "$GIT_UPSTREAM" "$SRC_DIR" \
+            || { rm -rf "$SRC_DIR"; git clone "$GIT_UPSTREAM" "$SRC_DIR"; }; then
+            clone_ok=1; break
+        fi
+        echo "clone $GIT_UPSTREAM failed (attempt $attempt/3), retrying..." >&2
+        sleep $((attempt * 5))
+    done
+    if [[ "$clone_ok" != 1 ]]; then
+        # git 服务持续 504 时（如 codeberg 对 soundtouch），archive
+        # tarball 往往还能下：github/codeberg 都支持 /archive/<ref>.tar.gz。
+        case "$GIT_UPSTREAM:$GIT_COMMIT" in
+            https://github.com/*:*|https://codeberg.org/*:*)
+                if [[ "$GIT_COMMIT" != */* && "$GIT_COMMIT" != local ]]; then
+                    archive_url="${GIT_UPSTREAM%.git}/archive/${GIT_COMMIT}.tar.gz"
+                    echo "falling back to archive tarball: $archive_url" >&2
+                    rm -rf "$SRC_DIR"; mkdir -p "$SRC_DIR"
+                    if curl -fL --retry 3 "$archive_url" \
+                        | tar -xz -C "$SRC_DIR" --strip-components=1; then
+                        git -C "$SRC_DIR" init -q
+                        git -C "$SRC_DIR" add -Af  # -f: tarball 里被 .gitignore 的已跟踪文件（如 soundtouch_config.h）也要入库
+                        git -C "$SRC_DIR" commit -qm "archive $GIT_COMMIT from $GIT_UPSTREAM"
+                        clone_ok=1
+                    fi
+                fi
+                ;;
+        esac
+    fi
+    [[ "$clone_ok" == 1 ]] || { echo "ERROR: clone $GIT_UPSTREAM failed after 3 attempts" >&2; exit 1; }
     git -C "$SRC_DIR" checkout -q "$GIT_COMMIT" || true
 fi
 # freetype/placebo 等需要子模块（官方 GIT_WITH_SUBMODULE=1）
@@ -231,6 +262,8 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
             *)            ossl_target=iphoneos-cross ;;
         esac
         local ossl_extra=""; [[ $is_sim == 1 && $arch == x86_64 ]] && ossl_extra="no-asm"
+        # no-apps 是 OpenSSL 3.x 选项，1.1.1 Configure 会直接报错；
+        # build_libs + install_dev 本就不编/不装 apps。
         # darwin-common 用 $(CROSS_TOP)/SDKs/$(CROSS_SDK) 拼 isysroot，造 symlink 布局
         local cross_top="$build_dir/cross-top"
         mkdir -p "$cross_top/SDKs"
@@ -238,7 +271,7 @@ build_arch() { # $1=arch $2=sdkroot $3=target_os $4=prefix_dir
         ( cd "$SRC_DIR"
           [[ -f Makefile ]] && make distclean >/dev/null 2>&1 || true
           CROSS_TOP="$cross_top" CROSS_SDK="$(basename "$sdkroot")" \
-          ./Configure no-shared no-engine no-apps no-dynamic-engine \
+          ./Configure no-shared no-engine no-dynamic-engine \
               no-static-engine no-dso no-ui-console no-tests \
               --prefix="$prefix" --openssldir="$prefix" \
               enable-ec_nistp_64_gcc_128 --release $ossl_extra "$ossl_target" \
