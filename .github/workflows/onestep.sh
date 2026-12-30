@@ -234,11 +234,20 @@ function make_xcfmwk_bundle()
     # cd $ROOT_DIR
 }
 
+# 定义跨平台sed函数（与 tools/export-*-host-env.sh 中一致）
+my_sed_i() {
+    if [[ "$(uname)" == "Darwin" ]]; then
+        sed -i '' "$@"
+    else
+        sed -i "$@"
+    fi
+}
+
 function replace_tag()
 {
     local file=$1 key=$2
     if grep -q "^export $key=" "$file"; then
-        sed -i "" "s/^export $key=.*/export $key=$TAG/" "$file"
+        my_sed_i "s/^export $key=.*/export $key=$TAG/" "$file"
     else
         [ -n "$(tail -c1 "$file")" ] && echo "" >> "$file"
         echo "export $key=$TAG" >> "$file"
