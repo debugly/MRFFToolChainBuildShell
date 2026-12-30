@@ -16,4 +16,4 @@
 #
 
 # call common meson build shell
-./meson-compatible.sh "-Denable_tools=false"
+bash ./meson-compatible.sh "-Denable_tools=false"

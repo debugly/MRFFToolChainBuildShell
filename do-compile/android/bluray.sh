@@ -26,7 +26,7 @@ if [[ -f "$MR_BUILD_SOURCE/meson.build" ]]; then
     if pkg-config --exists 'libudfread >= 1.2.0'; then
         CFG_FLAGS="$CFG_FLAGS --wrap-mode=nofallback"
     fi
-    ./meson-compatible.sh "$CFG_FLAGS"
+    bash ./meson-compatible.sh "$CFG_FLAGS"
     exit 0
 fi
 

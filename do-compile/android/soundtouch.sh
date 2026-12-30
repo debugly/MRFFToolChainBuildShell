@@ -15,4 +15,4 @@
 # limitations under the License.
 
 # call common cmake build shell
-./cmake-compatible.sh "-DSOUNDSTRETCH=0"
+bash ./cmake-compatible.sh "-DSOUNDSTRETCH=0"

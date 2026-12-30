@@ -16,4 +16,4 @@
 #
 
 # call common meson build shell
-./meson-compatible.sh "-Ddoc=disabled -Dtests=disabled -Dtools=disabled"
+bash ./meson-compatible.sh "-Ddoc=disabled -Dtests=disabled -Dtools=disabled"

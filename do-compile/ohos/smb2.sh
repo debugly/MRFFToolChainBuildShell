@@ -15,4 +15,4 @@
 # limitations under the License.
 
 # call common cmake build shell
-./cmake-compatible.sh "-DENABLE_LIBKRB5=0 -DENABLE_GSSAPI=0"
+bash ./cmake-compatible.sh "-DENABLE_LIBKRB5=0 -DENABLE_GSSAPI=0"

@@ -19,4 +19,4 @@ set -e
 
 CFG_FLAGS="-Ddocs=false -Dbin=false -Dtests=false"
 
-./meson-compatible.sh "$CFG_FLAGS"
+bash ./meson-compatible.sh "$CFG_FLAGS"

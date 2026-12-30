@@ -39,7 +39,7 @@ check_lib 'libunibreak'
 check_lib 'fontconfig'
 echo "----------------------"
 
-./meson-compatible.sh "-Dtest=disabled -Dprofile=disabled -Dfontconfig=enabled -Dcoretext=disabled -Dasm=disabled -Dlibunibreak=enabled"
+bash ./meson-compatible.sh "-Dtest=disabled -Dprofile=disabled -Dfontconfig=enabled -Dcoretext=disabled -Dasm=disabled -Dlibunibreak=enabled"
 
 
 # A static archive alone does not verify that its dependencies can be linked.

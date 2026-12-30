@@ -16,4 +16,4 @@
 #
 
 # call common meson build shell
-./meson-compatible.sh
+bash ./meson-compatible.sh

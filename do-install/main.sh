@@ -75,9 +75,9 @@ function do_install_a_lib()
     source "$lib_config"
     parse_lib_config "$lib_config"
     if [[ $FORCE_XCFRAMEWORK ]];then
-        ./install-pre-xcf.sh
+        bash ./install-pre-xcf.sh
     else
-        ./install-pre-lib.sh
+        bash ./install-pre-lib.sh
     fi
     echo "===================================="
 )
@@ -121,7 +121,7 @@ parse_args "$@"
 
 if [[ -n "$CORRECT_PC" ]];then
     echo "correct pc file : [$CORRECT_PC]"
-    ./correct-pc.sh "$CORRECT_PC"
+    bash ./correct-pc.sh "$CORRECT_PC"
 else
     install_libs
 fi

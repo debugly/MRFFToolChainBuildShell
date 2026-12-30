@@ -35,4 +35,4 @@ else
     CFG_FLAGS="$CFG_FLAGS -Dfreetype=disabled"
 fi
 
-./meson-compatible.sh "$CFG_FLAGS"
+bash ./meson-compatible.sh "$CFG_FLAGS"

@@ -15,4 +15,4 @@
 # limitations under the License.
 #
 # call common meson build shell
-./meson-compatible.sh "-Dpng=disabled -Dharfbuzz=disabled"
+bash ./meson-compatible.sh "-Dpng=disabled -Dharfbuzz=disabled"

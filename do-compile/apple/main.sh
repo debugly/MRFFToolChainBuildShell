@@ -36,7 +36,7 @@ function do_compile_a_lib()
     echo "LIPO_LIBS       : [$LIPO_LIBS]"
     echo "GIT_UPSTREAM    : [$GIT_UPSTREAM]"
 
-    ./any.sh
+    bash ./any.sh
     if [[ $? -eq 0 ]];then
         echo "🎉  Congrats"
         echo "🚀  ${LIB_NAME} ${GIT_COMMIT} successfully $MR_CMD."

@@ -15,4 +15,4 @@
 # limitations under the License.
 
 # call common cmake build shell
-./cmake-compatible.sh
+bash ./cmake-compatible.sh

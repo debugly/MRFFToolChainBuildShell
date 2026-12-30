@@ -73,4 +73,4 @@ set -e
 
 CFG_FLAGS="-Ddocs=disabled -Ddebugging=disabled -Dpython=disabled -Dzlib=enabled"
 
-./meson-compatible.sh "$CFG_FLAGS"
+bash ./meson-compatible.sh "$CFG_FLAGS"

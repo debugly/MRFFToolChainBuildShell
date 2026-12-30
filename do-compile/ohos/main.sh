@@ -36,7 +36,7 @@ do
     echo "LIPO_LIBS       : [$LIPO_LIBS]"
     echo "GIT_UPSTREAM    : [$GIT_UPSTREAM]"
 
-    ./any.sh
+    bash ./any.sh
     if [[ $? -eq 0 ]];then
         echo "🎉  Congrats"
         echo "🚀  ${LIB_NAME} successfully $MR_CMD."
