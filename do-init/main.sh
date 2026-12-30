@@ -54,7 +54,7 @@ function do_init_a_lib()
     unset LOCAL_SOURCE_DIR
     source "$lib_config"
     export MR_LIB_CONFIG_PATH="$lib_config"
-    ./init-repo.sh
+    bash ./init-repo.sh
     echo "========================="
 }
 
