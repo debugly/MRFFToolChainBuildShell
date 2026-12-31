@@ -1,0 +1,44 @@
+diff --git a/src/libbluray/bluray.c b/src/libbluray/bluray.c
+index aa4880b..0e5e972 100644
+--- a/src/libbluray/bluray.c
++++ b/src/libbluray/bluray.c
+@@ -647,6 +647,24 @@ static void _close_m2ts(BD_STREAM *st)
+     m2ts_filter_close(&st->m2ts_filter);
+ }
+ 
++int64_t bd_file_read(BLURAY *bd, unsigned char *buf, int size)
++{
++    BD_STREAM *st = &bd->st0;
++    return file_read(st->fp, buf, size);
++}
++
++int64_t bd_file_seek(BLURAY *bd, int64_t pos, int whence)
++{
++    BD_STREAM *st = &bd->st0;
++    return file_seek(st->fp, pos, whence);
++}
++
++int64_t bd_file_size(BLURAY *bd)
++{
++    BD_STREAM *st = &bd->st0;
++    return file_size(st->fp);
++}
++
+ static int _open_m2ts(BLURAY *bd, BD_STREAM *st)
+ {
+     _close_m2ts(st);
+diff --git a/src/libbluray/bluray.h b/src/libbluray/bluray.h
+index e8a3c2e..cc06974 100644
+--- a/src/libbluray/bluray.h
++++ b/src/libbluray/bluray.h
+@@ -1289,6 +1289,10 @@ BD_PUBLIC struct bd_dir_s *bd_open_dir(BLURAY *bd, const char *dir);
+  */
+ BD_PUBLIC struct bd_file_s *bd_open_file_dec(BLURAY *bd, const char *path);
+ 
++int64_t bd_file_read(BLURAY *bd, unsigned char *buf, int size);
++int64_t bd_file_seek(BLURAY *bd, int64_t pos, int whence);
++int64_t bd_file_size(BLURAY *bd);
++
+ 
+ /**
+  * Open a BluRay disc from an custom file system.

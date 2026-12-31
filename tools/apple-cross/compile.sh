@@ -356,6 +356,15 @@ EOF
             if [[ ${#pc_dirs[@]} -gt 0 ]]; then
                 pc_libdir=$(IFS=:; echo "${pc_dirs[*]}")
             fi
+            # 依赖 include/lib 直给：ffmpeg<=7 的 configure 只在
+            # libwebp_encoder 启用时才 require_pkg_config libwebp，
+            # module-full 禁用 encoder 后 decoder 编译找不到 webp/decode.h
+            # （mac 上靠 brew 头文件掩盖）。其余依赖同理兜底。
+            local dep_cflags="" dep_ldflags=""
+            for d in "$ROOT_DIR/build/product/$PLAT/$uni_dir"/*/; do
+                [[ -d "${d}include" ]] && dep_cflags="$dep_cflags -I${d}include"
+                [[ -d "${d}lib" ]] && dep_ldflags="$dep_ldflags -L${d}lib"
+            done
             (
                 export MR_PLAT="$PLAT" MR_ARCH="$arch" MR_FF_ARCH="$arch" \
                        MR_TAGET_OS=darwin MR_SYS_ROOT="$sdkroot" MR_FORCE_CROSS=1 \
@@ -378,9 +387,9 @@ EOF
                     --cc="$CLANG -target $triple" \
                     --as="perl $ROOT_DIR/tools/gas-preprocessor.pl -arch $arch -- $CLANG -target $triple" \
                     --ar=llvm-ar --ranlib=llvm-ranlib --strip=llvm-strip --nm=llvm-nm \
-                    --extra-cflags="-isysroot $sdkroot -Os -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
-                    --extra-cxxflags="-isysroot $sdkroot -Os -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
-                    --extra-ldflags="-isysroot $sdkroot -fuse-ld=lld" \
+                    --extra-cflags="-isysroot $sdkroot -Os$dep_cflags -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
+                    --extra-cxxflags="-isysroot $sdkroot -Os$dep_cflags -Wno-error=int-conversion -Wno-error=incompatible-pointer-types" \
+                    --extra-ldflags="-isysroot $sdkroot -fuse-ld=lld$dep_ldflags" \
                     ${CONFIGURE_FLAGS:-} \
                   && make -j"$(nproc)" && make install
             )
