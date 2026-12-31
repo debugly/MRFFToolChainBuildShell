@@ -1,0 +1,32 @@
+name: upload ohos slim sdk asset
+# 临时 workflow：把 OHOS linux slim SDK tar 上传到 release
+# ohos-native-sdk-5.0.3.135 做 asset（与 darwin native zip 同一 release）。
+# slim 包从 Muse 临时存储下载，链接需在落地时填入（约 2 天过期，
+# 2026-12-30 重打：补回 llvm/include/libcxx-ohos libc++ 头文件，
+# 旧链接是缺头文件的旧包，必须换新包链接后再触发，
+# 过期则重新上传 ~/workspace/ohos-slim/ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz 换新链接）。
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci-parallel]
+    paths: ['.github/workflows/upload-ohos-slim.yml']
+permissions:
+  contents: write
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Download and verify asset
+      run: |
+        set -euo pipefail
+        curl -fL --retry 3 -o ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz \
+          "https://muse.ai/files/1520185741178331/2671031420009078/m41zjd4hos1qwlfuhhnoyb28/ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz"
+        echo "40672120be5552588b76e6edc24188db9e463dd1d14863498b8d724aabca21ef  ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz" | sha256sum -c -
+        ls -lh ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz
+    - name: Upload to release ohos-native-sdk-5.0.3.135
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        gh release upload mrcross-toolchain \
+          ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz \
+          --repo debugly/MRFFToolChainBuildShell --clobber
