@@ -28,8 +28,26 @@
 # Point at the native/ dir with one of: OHOS_SDK_NATIVE / OHOS_NATIVE_HOME,
 # or at the SDK root with OHOS_SDK_HOME.
 
+# fontconfig 2.18.3 requires meson>=1.11; Ubuntu 24.04 apt ships 1.3.2.
+# Upgrade via pip when the meson on PATH is too old (Linux only).
+function ensure_meson_version() {
+    [[ "$(uname)" == "Linux" ]] || return 0
+    if command -v meson &> /dev/null && python3 -c '
+import subprocess, sys
+v = subprocess.check_output(["meson", "--version"]).decode().strip()
+sys.exit(0 if tuple(map(int, v.split(".")[:2])) >= (1, 11) else 1)
+' 2>/dev/null; then
+        return 0
+    fi
+    echo "meson too old or missing, pip install meson>=1.11"
+    python3 -m pip install -q --break-system-packages 'meson>=1.11' || \
+        python3 -m pip install -q --user 'meson>=1.11'
+    hash -r
+}
+
 function install_depends() {
     local name="$1"
+    if [[ "$name" == "meson" ]]; then ensure_meson_version; fi
     local check_name="$name"
     # Apple libtool does not provide GNU libtool/autoconf macros.
     if [[ "$(uname)" == "Darwin" && "$name" == "libtool" ]]; then
@@ -69,8 +87,8 @@ my_sed_i() {
 export -f my_sed_i
 
 case "$OSTYPE" in
-  darwin*)  HOST_TAG="darwin-x86_64"; export -f install_depends ;;
-  linux*)   HOST_TAG="linux-x86_64"; export -f install_depends ;;
+  darwin*)  HOST_TAG="darwin-x86_64"; export -f install_depends ensure_meson_version ;;
+  linux*)   HOST_TAG="linux-x86_64"; export -f install_depends ensure_meson_version ;;
   msys)
     case "$(uname -m)" in
       x86_64) HOST_TAG="windows-x86_64" ;;

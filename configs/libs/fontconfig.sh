@@ -19,7 +19,8 @@
 
 export LIB_NAME='fontconfig'
 export LIPO_LIBS="libfontconfig"
-export LIB_DEPENDS_BIN="meson pkg-config"
+# fontconfig 2.18.3 needs meson>=1.11 (pip, see install_depends) and gperf
+export LIB_DEPENDS_BIN="meson ninja pkg-config gperf"
 export GIT_LOCAL_REPO=extra/fontconfig
 export GIT_COMMIT=2.18.3
 export REPO_DIR=fontconfig
