@@ -18,11 +18,11 @@
     },
     "linux-x86_64": {
       "url": "https://github.com/debugly/MRFFToolChainBuildShell/releases/download/mrcross-toolchain/ohos-sdk-linux-x64-5.0.3.135-slim.tar.xz",
-      "sha256": "0379adcaadd2830b1d9e3d34a75fd9ead0bfbf422347101931d0fb62e2e58c39",
+      "sha256": "40672120be5552588b76e6edc24188db9e463dd1d14863498b8d724aabca21ef",
       "source_url": "https://repo.huaweicloud.com/openharmony/os/5.0.3-Release/ohos-sdk-windows_linux-public.tar.gz",
       "source_sha256": "17cabf4aa94b02d9ee7366f49988eee549edbf6666a0743974aa5e1562f4cf88",
       "source_member": "ohos-sdk/linux/native-linux-x64-5.0.3.135-Release.zip",
-      "slim_note": "Slim repack of the official native zip: docs/lldb/clangd and non-aarch64/x86_64 sysroots removed; source_url/source_member record official provenance."
+      "slim_note": "Slim repack of the official native zip: docs/lldb/clangd and non-aarch64/x86_64 sysroots removed; llvm/include/libcxx-ohos (libc++ headers, ABI namespace __n1) must be kept or every C++ lib fails with 'cassert' file not found; source_url/source_member record official provenance."
     }
   }
 }
